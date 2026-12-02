@@ -69,6 +69,12 @@ node tests/whitebox.js
 node tests/examsim.js
 ```
 
+```bash
+node tests/mobile.js
+```
+
 `tests/cloudsync.js` checks cloud sync end to end; it needs a Postgres with `supabase/schema.sql` applied and `node tests/fakerest.js` running (`npm i pg`).
+
+`mobile.js` checks the phone layout on a Galaxy S24+ sized screen (portrait and landscape) and the desktop layout.
 
 `whitebox.js` checks engine and layout invariants in headless Chromium; `examsim.js` takes a full 90-item exam through the UI. Both need Playwright with Chromium, and `BASE_URL` overrides the page URL. `tests/` is excluded from the Vercel deploy.

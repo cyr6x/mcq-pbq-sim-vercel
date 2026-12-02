@@ -152,6 +152,28 @@ const section = s => console.log('# ' + s);
   ok(!real.joke.length, 'no throwaway distractors: ' + real.joke.join(','));
   ok(!real.countWords.length, 'PBQ scenario counts match trimmed items: ' + real.countWords.join(','));
 
+  section('content integrity: scenario text, scope, answer-length giveaways');
+  const ci = await W(`(()=>{
+    const glued=PBQ_SEEDS.filter(q=>/[0-9.](one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)[.0-9]/i.test(q.scenario||'')).map(q=>q.id);
+    const W2N={one:1,two:2,three:3};
+    const claims=PBQ_SEEDS.map(q=>{const m=(q.scenario||'').match(/(One|Two|Three)\s+\w+\s+(?:are|is|do|does)\s+[^.]*(Not Applicable|Invalid Step)/i);
+      if(!m)return null;const have=q.type==='pbq-placement'?q.items.filter(i=>i.correct==='na').length:q.items.filter(i=>i.invalid).length;
+      return W2N[m[1].toLowerCase()]===have?null:q.id+' says '+m[1]+' has '+have;}).filter(Boolean);
+    const laws=/\b(CCPA|CPRA|FERPA|GLBA|PIPEDA|CMMC|FedRAMP)\b/;
+    const lawHits=PBQ_EXAM_POOL.filter(q=>laws.test(JSON.stringify(q))).map(q=>q.id);
+    const oos=Object.keys(PBQ_OUT_OF_SCOPE).sort().join(',');
+    const clearMcq=SEED_QUESTIONS.filter(q=>q.type==='mcq-single').filter(q=>{const L=q.options.map(o=>o.text.length),c=q.options.findIndex(o=>o.correct);
+      const other=Math.max(...L.filter((_,i)=>i!==c));return L[c]>=1.5*other&&q.options[c].text.split(' ').length>=4;}).map(q=>q.id);
+    let clearPbq=0;PBQ_SEEDS.forEach(q=>(q.tasks||q.nodes||[]).forEach(t=>{const o=(t.options||[]).map(x=>typeof x==='string'?x:(x.text||x.label));
+      const c=o.indexOf(t.correct);if(c<0)return;const other=Math.max(...o.filter((_,i)=>i!==c).map(x=>x.length));if(o[c].length>=1.5*other)clearPbq++;}));
+    return {glued,claims,lawHits,oos,clearMcq,clearPbq};})()`);
+  ok(!ci.glued.length, 'no number word glued into IPs/ports: ' + ci.glued.join(','));
+  ok(!ci.claims.length, 'not-applicable/invalid counts match scenario text: ' + ci.claims.join('; '));
+  ok(!ci.lawHits.length, 'no out-of-scope laws/programmes in exam PBQs: ' + ci.lawHits.join(','));
+  ok(ci.oos === 'pbq040,pbq058,pbq066', 'out-of-scope set: ' + ci.oos);
+  ok(ci.clearMcq.length <= 5, 'phrase-answer MCQs where the key is 1.5x longer than every distractor: ' + ci.clearMcq.join(','));
+  ok(ci.clearPbq <= 3, 'PBQ decisions where the key is 1.5x longer: ' + ci.clearPbq);
+
   section('full-credit and blank exams via the engine');
   for (const v of [1, 3]) {
     const r = await W(`(()=>{_doLaunch({mode:'exam',variant:${v},label:'Full Exam'});
