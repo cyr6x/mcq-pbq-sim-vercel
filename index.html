@@ -1734,6 +1734,40 @@ html[data-theme="light"] .xs-item,html[data-theme="light"] .xs-stat{border-color
   .nav-scrim{position:fixed;inset:0;z-index:188;background:rgba(0,0,0,.45);}
   .app-nav{z-index:190;box-shadow:20px 0 60px -20px rgba(0,0,0,.6);}
 }
+
+/* CRAM SHEET */
+.ref-bar{display:flex;gap:8px;margin-bottom:12px;position:sticky;top:0;z-index:5;padding:8px 0;background:linear-gradient(var(--bg) 70%,transparent);}
+.ref-bar .cloud-input{min-width:0;}
+.ref-chips{gap:6px;}
+.ref-sec h3{display:flex;align-items:center;gap:8px;}
+.ref-n{font-family:var(--font-mono);font-size:10px;color:var(--text-dim);background:var(--surface2);border-radius:999px;padding:1px 7px;letter-spacing:0;}
+.ref-tip{font-size:12.5px;color:var(--text-muted);margin:-4px 0 12px;line-height:1.55;}
+.ref-table{display:grid;border:1px solid var(--hairline);border-radius:12px;overflow:hidden;}
+html[data-theme="light"] .ref-table{border-color:var(--border);}
+.ref-row{display:grid;grid-template-columns:minmax(120px,1fr) minmax(150px,1.4fr) minmax(160px,1.8fr);border-top:1px solid var(--hairline);}
+.ref-row:first-child{border-top:none;}
+.ref-row>div{padding:8px 12px;font-size:13px;line-height:1.5;color:var(--text-muted);min-width:0;overflow-wrap:anywhere;}
+.ref-row>div:first-child{font-family:var(--font-mono);font-weight:600;color:var(--text);font-size:12.5px;}
+.ref-head>div{font-family:var(--font-ui) !important;font-size:10px !important;letter-spacing:1px;text-transform:uppercase;color:var(--text-dim) !important;background:var(--surface2);font-weight:700;}
+.ref-row:not(.ref-head):hover{background:var(--surface2);}
+.ref-card{max-width:560px;margin:8px auto 14px;min-height:240px;border-radius:20px;padding:22px;border:1px solid var(--hairline);background:var(--surface);background-image:var(--card-grad);box-shadow:var(--highlight),var(--shadow);cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:12px;text-align:center;}
+.ref-card-k{font-size:10px;letter-spacing:1.3px;text-transform:uppercase;color:var(--text-dim);font-weight:700;}
+.ref-card-front{font-size:24px;font-weight:700;letter-spacing:-.02em;font-family:var(--font-mono);}
+.ref-card-hint{font-size:12px;color:var(--text-dim);}
+.ref-card-back{display:grid;gap:8px;text-align:left;}
+.ref-card-back div{font-size:14px;line-height:1.5;color:var(--text);}
+.ref-card-back span{display:block;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--accent);font-weight:700;margin-bottom:2px;}
+.ref-card-nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:8px;}
+.ref-card-nav button{min-height:44px;min-width:100px;}
+@media(max-width:640px){
+  .ref-head{display:none;}
+  .ref-row{grid-template-columns:1fr;padding:8px 0;}
+  .ref-row>div{padding:2px 12px;}
+  .ref-row>div:not(:first-child)::before{content:attr(data-h) ": ";font-size:10px;letter-spacing:.6px;text-transform:uppercase;color:var(--text-dim);font-weight:700;}
+  .ref-row>div:empty{display:none;}
+  .ref-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;}
+  .ref-chips .chip{flex-shrink:0;}
+}
 </style>
 </head>
 <body>
@@ -1997,6 +2031,7 @@ html[data-theme="light"] .xs-item,html[data-theme="light"] .xs-stat{border-color
   <button class="nav-item" data-route="#/"><svg class="ico"><use href="#i-overview"/></svg>Overview</button>
   <button class="nav-item" data-route="#/exam"><svg class="ico"><use href="#i-exam"/></svg>Exams</button>
   <button class="nav-item" data-route="#/study"><svg class="ico"><use href="#i-study"/></svg>Study</button>
+  <button class="nav-item" data-route="#/ref"><svg class="ico"><use href="#i-file"/></svg>Cram sheet</button>
   <button class="nav-item" data-route="#/lab"><svg class="ico"><use href="#i-lab"/></svg>PBQ Lab</button>
   <button class="nav-item" data-route="#/sy801"><svg class="ico"><use href="#i-lab"/></svg>SY0-801 Preview<span class="nav-badge">Exp</span></button>
   <div class="nav-label">Analyse</div>
@@ -2009,9 +2044,9 @@ html[data-theme="light"] .xs-item,html[data-theme="light"] .xs-stat{border-color
 <nav class="tabbar" id="tabbar" aria-label="Sections">
   <button class="tab-item" data-route="#/"><svg class="ico"><use href="#i-overview"/></svg><span>Home</span></button>
   <button class="tab-item" data-route="#/exam"><svg class="ico"><use href="#i-exam"/></svg><span>Exams</span></button>
-  <button class="tab-item" data-route="#/study"><svg class="ico"><use href="#i-study"/></svg><span>Study</span></button>
+  <button class="tab-item" data-route="#/ref"><svg class="ico"><use href="#i-file"/></svg><span>Cram</span></button>
   <button class="tab-item" data-route="#/analytics"><svg class="ico"><use href="#i-analytics"/></svg><span>Stats</span></button>
-  <button class="tab-item" id="tab-more" data-more="#/lab #/review #/settings #/sy801" onclick="document.getElementById('app-nav').classList.add('open')" aria-label="More sections"><svg class="ico"><use href="#i-menu"/></svg><span>More</span></button>
+  <button class="tab-item" id="tab-more" data-more="#/study #/lab #/review #/settings #/sy801" onclick="document.getElementById('app-nav').classList.add('open')" aria-label="More sections"><svg class="ico"><use href="#i-menu"/></svg><span>More</span></button>
 </nav>
 <!-- TAB SCREENS (fresh UX layer) -->
 <div id="screen-dashboard" class="screen tab-screen"><div class="tab-wrap" id="dashboard-root"></div></div>
@@ -2022,6 +2057,7 @@ html[data-theme="light"] .xs-item,html[data-theme="light"] .xs-stat{border-color
 <div id="screen-review" class="screen tab-screen"><div class="tab-wrap" id="review-root"></div></div>
 <div id="screen-analytics" class="screen tab-screen"><div class="tab-wrap" id="analytics-root"></div></div>
 <div id="screen-settings" class="screen tab-screen"><div class="tab-wrap" id="settings-root"></div></div>
+<div id="screen-ref" class="screen tab-screen"><div class="tab-wrap" id="ref-root"></div></div>
 <!-- SETTINGS STASH LAYER (phone-stack forward/back; also reachable mid-exam) -->
 <div class="settings-layer" id="settings-layer">
   <div class="settings-head">
@@ -8546,8 +8582,370 @@ function retestIds(ids){
   launchSession({mode:'study',count:list.length,explain:true,track,launchOpts:{mcq:false,pbq:false,explicitIds:list}});
 }
 
+// ============================================================
+// CRAM SHEET: high-yield reference for SY0-701 (ports, acronyms,
+// crypto, PKI, standards, governance, risk, IR, controls...).
+// Each section: {id, title, cols, rows, tip}. Row[0] is the flashcard front.
+// ============================================================
+const REF_SECTIONS=[
+{id:'ports',title:'Ports & protocols',cols:['Port','Protocol','Secure alternative / note'],tip:'Know which are cleartext and their secure replacement.',rows:[
+['20, 21 TCP','FTP (data, control)','Cleartext. Use SFTP (22) or FTPS (989/990)'],
+['22 TCP','SSH, SFTP, SCP','Encrypted remote shell and file transfer'],
+['23 TCP','Telnet','Cleartext. Replace with SSH (22)'],
+['25 TCP','SMTP (server to server)','STARTTLS on 25; client submission on 587'],
+['49 TCP','TACACS+','Encrypts the whole payload; separates AAA'],
+['53 TCP/UDP','DNS','UDP for queries, TCP for zone transfers. DoT 853, DoH 443'],
+['67, 68 UDP','DHCP (server, client)','Mitigate rogue servers with DHCP snooping'],
+['69 UDP','TFTP','No authentication or encryption'],
+['80 TCP','HTTP','Cleartext. Use HTTPS (443)'],
+['88 TCP/UDP','Kerberos','Ticket-based authentication in Active Directory'],
+['110 TCP','POP3','Cleartext. POP3S is 995'],
+['123 UDP','NTP','Time sync; essential for log correlation'],
+['135 TCP','Microsoft RPC','Often abused for lateral movement'],
+['137-139','NetBIOS','Legacy Windows naming and sessions'],
+['143 TCP','IMAP','Cleartext. IMAPS is 993'],
+['161, 162 UDP','SNMP (polling, traps)','Use SNMPv3 for authentication and encryption'],
+['389 TCP','LDAP','Cleartext binds. LDAPS is 636'],
+['443 TCP','HTTPS / TLS','Also DoH and many SSL VPNs'],
+['445 TCP','SMB','File sharing; block from the internet'],
+['465 TCP','SMTPS (implicit TLS)','Legacy secure SMTP'],
+['500 UDP','IKE / ISAKMP','IPsec key exchange; 4500 UDP for NAT traversal'],
+['514 UDP','Syslog','Cleartext. Syslog over TLS is 6514'],
+['587 TCP','SMTP submission','Client to mail server, with STARTTLS'],
+['636 TCP','LDAPS','LDAP over TLS'],
+['853 TCP','DNS over TLS (DoT)','Encrypts DNS queries'],
+['989, 990 TCP','FTPS (data, control)','FTP over TLS'],
+['993 TCP','IMAPS','IMAP over TLS'],
+['995 TCP','POP3S','POP3 over TLS'],
+['1194 UDP','OpenVPN','Default OpenVPN port'],
+['1433 TCP','Microsoft SQL Server','Never expose to the internet'],
+['1521 TCP','Oracle database listener',''],
+['1812, 1813 UDP','RADIUS (auth, accounting)','Encrypts only the password field'],
+['3306 TCP','MySQL / MariaDB',''],
+['3389 TCP','RDP','Put behind VPN or a gateway with MFA'],
+['5060, 5061','SIP (cleartext, TLS)','VoIP signalling'],
+['5985, 5986 TCP','WinRM (HTTP, HTTPS)','PowerShell remoting'],
+['6514 TCP','Syslog over TLS','Secure log transport'],
+]},
+{id:'crypto',title:'Cryptography',cols:['Item','Type','Key facts'],tip:'Symmetric = speed and bulk data; asymmetric = key exchange and signatures; hashing = integrity.',rows:[
+['AES','Symmetric block cipher','128-bit block; 128/192/256-bit keys; current standard'],
+['DES','Symmetric block cipher','56-bit key; broken'],
+['3DES','Symmetric block cipher','Three DES passes; deprecated'],
+['ChaCha20','Symmetric stream cipher','Fast in software; used with Poly1305 in TLS 1.3'],
+['RC4','Symmetric stream cipher','Broken; removed from TLS'],
+['Blowfish / Twofish','Symmetric block ciphers','Blowfish is the basis of bcrypt'],
+['RSA','Asymmetric','Factoring-based; 2048-bit minimum; encryption and signatures'],
+['ECC','Asymmetric','Same strength as RSA with much smaller keys; good for mobile/IoT'],
+['Diffie-Hellman (DH)','Key exchange','Agree a shared secret over an untrusted network; no authentication alone'],
+['ECDHE / DHE','Ephemeral key exchange','New key per session = perfect forward secrecy'],
+['DSA / ECDSA','Digital signature','Signing only, not encryption'],
+['MD5','Hash','128-bit; collisions found; integrity checks only'],
+['SHA-1','Hash','160-bit; deprecated'],
+['SHA-2 (SHA-256/384/512)','Hash','Current standard'],
+['SHA-3','Hash','Different internal design (Keccak)'],
+['HMAC','Keyed hash','Integrity plus authenticity using a shared secret'],
+['PBKDF2 / bcrypt','Key stretching','Slow down brute force of password hashes'],
+['Salt','Hashing input','Unique random value per password; defeats rainbow tables'],
+['Nonce / IV','Randomness','Number used once / initialisation vector; never reuse'],
+['ECB mode','Block cipher mode','Identical blocks give identical ciphertext; avoid'],
+['CBC mode','Block cipher mode','Chained blocks; needs a random IV'],
+['GCM mode','Block cipher mode','AEAD: encryption plus integrity; used in TLS 1.2/1.3'],
+['Perfect forward secrecy','Property','Stolen long-term key cannot decrypt past sessions'],
+['Key escrow','Key management','Third party holds a copy of keys for recovery'],
+['Key stretching','Technique','Repeated hashing to make each guess expensive'],
+['Steganography','Obfuscation','Hide data inside images, audio or other files'],
+['Tokenization','Obfuscation','Replace data with a token; original kept in a vault'],
+['Data masking','Obfuscation','Hide part of the data (e.g. ****1234)'],
+['Post-quantum cryptography','Future-proofing','Quantum computers threaten RSA and ECC (Shor); AES-256 remains strong'],
+['Blockchain','Ledger','Hash-chained, distributed, tamper-evident record'],
+]},
+{id:'pki',title:'PKI & certificates',cols:['Term','Meaning','Exam angle'],tip:'Revocation, chain of trust and certificate types come up constantly.',rows:[
+['CA','Certificate authority','Issues and signs certificates'],
+['Root of trust','Trusted anchor (root CA or TPM)','Keep root CAs offline'],
+['Intermediate CA','Signs leaf certificates for the root','Server must send it, or the chain breaks'],
+['CSR','Certificate signing request','Contains the public key; the private key stays on the server'],
+['CRL','Certificate revocation list','Periodically published list of revoked serials'],
+['OCSP','Online Certificate Status Protocol','Real-time status of one certificate'],
+['OCSP stapling','Server attaches signed OCSP response','Faster and more private than clients querying'],
+['Certificate pinning','App only trusts a specific cert or key','Defeats rogue or mis-issued certificates'],
+['Wildcard certificate','*.example.com','Covers one level of subdomains'],
+['SAN certificate','Subject Alternative Name list','Covers several different names in one certificate'],
+['Self-signed certificate','Signed by its own key','Not trusted by browsers; fine for internal testing'],
+['DV / OV / EV','Domain / Organisation / Extended validation','Increasing identity checks by the CA'],
+['Key compromise','Private key exposed','Revoke, reissue with a new key pair, investigate'],
+['CER / DER / PEM','Certificate encodings','DER is binary; PEM is Base64 text'],
+['PFX / P12','Certificate with private key','Password-protected bundle'],
+['HSM','Hardware security module','Tamper-resistant key generation and storage'],
+['TPM','Trusted Platform Module','Chip on the motherboard; disk keys, measured boot'],
+['Secure enclave','Isolated area of the processor','Protects keys and biometrics from the main OS'],
+['KMS','Key management service','Central creation, rotation and access control of keys'],
+]},
+{id:'acronyms',title:'High-yield acronyms',cols:['Acronym','Stands for','What to remember'],tip:'CompTIA lists hundreds; these are the ones that decide questions.',rows:[
+['AAA','Authentication, Authorization, Accounting','RADIUS and TACACS+ provide it'],
+['ABAC','Attribute-Based Access Control','Decisions on attributes (time, location, role)'],
+['ACL','Access Control List','Ordered allow/deny rules; implicit deny at the end'],
+['ALE','Annualized Loss Expectancy','SLE x ARO'],
+['APT','Advanced Persistent Threat','Long-term, well-funded, often nation-state'],
+['ARO','Annualized Rate of Occurrence','Expected events per year'],
+['BIA','Business Impact Analysis','Identifies critical processes, RTO and RPO'],
+['BPA','Business Partners Agreement','Shared profits, losses and responsibilities'],
+['CASB','Cloud Access Security Broker','Visibility and policy for SaaS use'],
+['CIA','Confidentiality, Integrity, Availability','The core security triad'],
+['CVE','Common Vulnerabilities and Exposures','Identifier for a public vulnerability'],
+['CVSS','Common Vulnerability Scoring System','0-10 severity score'],
+['DAC','Discretionary Access Control','Owner decides who gets access'],
+['DLP','Data Loss Prevention','Stops sensitive data leaving'],
+['DMARC','Domain-based Message Authentication, Reporting and Conformance','Policy for mail that fails SPF/DKIM'],
+['DKIM','DomainKeys Identified Mail','Signs email so receivers can verify it'],
+['DNSSEC','DNS Security Extensions','Signs DNS records; does not encrypt them'],
+['EDR / XDR','Endpoint / Extended Detection and Response','Behavioural detection, isolation, forensics'],
+['FIM','File Integrity Monitoring','Detects changes to critical files'],
+['IaC','Infrastructure as Code','Version-controlled, repeatable infrastructure'],
+['IDS / IPS','Intrusion Detection / Prevention System','IDS alerts (passive); IPS blocks (inline)'],
+['IoC','Indicator of Compromise','Evidence an attack happened'],
+['MAC','Mandatory Access Control','Labels and clearances; users cannot change them'],
+['MDM','Mobile Device Management','Enforce policy, wipe, containerise'],
+['MFA','Multifactor Authentication','Two or more different factor types'],
+['MOU / MOA','Memorandum of Understanding / Agreement','Statement of intent; MOA a little more formal'],
+['MSA','Master Service Agreement','Umbrella terms for ongoing work'],
+['MTBF / MTTR','Mean Time Between Failures / To Repair','Reliability vs recovery speed'],
+['NAC','Network Access Control','Posture check before network access'],
+['NDA','Non-Disclosure Agreement','Confidentiality obligation'],
+['NGFW','Next-Generation Firewall','Application-aware, layer 7 inspection'],
+['OSINT','Open-Source Intelligence','Public information used for recon'],
+['PAM','Privileged Access Management','Vault, check out and record admin access'],
+['RBAC','Role-Based Access Control','Permissions assigned to job roles'],
+['RPO / RTO','Recovery Point / Time Objective','Data you can lose / time to restore service'],
+['SAML','Security Assertion Markup Language','XML-based federated SSO'],
+['SASE','Secure Access Service Edge','Cloud-delivered networking plus security'],
+['SCAP','Security Content Automation Protocol','Standardised vulnerability and config checks'],
+['SD-WAN','Software-Defined WAN','Centrally managed branch connectivity'],
+['SDN','Software-Defined Networking','Separate control plane from data plane'],
+['SIEM','Security Information and Event Management','Aggregate and correlate logs, alert'],
+['SLA','Service Level Agreement','Measurable service targets and penalties'],
+['SLE','Single Loss Expectancy','Asset value x exposure factor'],
+['SOAR','Security Orchestration, Automation and Response','Playbooks that automate response'],
+['SOW / WO','Statement of Work / Work Order','Specific deliverables for a project'],
+['SPF','Sender Policy Framework','DNS list of servers allowed to send for a domain'],
+['SSO','Single Sign-On','One login for many applications'],
+['STIX / TAXII','Threat intel format / transport','Sharing indicators between organisations'],
+['TOCTOU','Time-of-check to time-of-use','Race condition vulnerability'],
+['UEBA','User and Entity Behaviour Analytics','Detects anomalous behaviour'],
+['WAF','Web Application Firewall','Filters SQLi, XSS and other web attacks'],
+['ZTNA','Zero Trust Network Access','Per-application access, replaces VPN'],
+]},
+{id:'standards',title:'Standards, frameworks & regulations',cols:['Name','What it is','Typical exam cue'],tip:'Match the scenario to the framework with the most direct mandate.',rows:[
+['NIST CSF','Voluntary cybersecurity framework','Identify, Protect, Detect, Respond, Recover (CSF 2.0 adds Govern)'],
+['NIST RMF / SP 800-53','Risk management framework and control catalogue','US federal systems'],
+['NIST SP 800-61','Computer security incident handling guide','Incident response phases'],
+['NIST SP 800-88','Media sanitization guidelines','Clear, purge, destroy'],
+['ISO/IEC 27001','Certifiable ISMS standard','Organisation wants certification'],
+['ISO/IEC 27002','Control guidance for 27001','Implementing controls'],
+['ISO/IEC 27701','Privacy extension to 27001','Privacy information management'],
+['ISO 31000','Risk management guidelines','Enterprise risk'],
+['CIS Controls / Benchmarks','Prioritised controls / hardening guides','Secure configuration baselines'],
+['SOC 2 Type I / II','Attestation on a service provider','Type I = design at a point in time; Type II = operating over a period'],
+['PCI DSS','Payment card industry standard','Cardholder data; segmentation reduces scope'],
+['GDPR','EU data protection regulation','Data subject rights, 72-hour breach notice'],
+['HIPAA','US health data law','Protected health information'],
+['SOX','US financial reporting law','Controls over financial statements'],
+['OWASP Top 10','Web application risk list','Injection, broken access control'],
+['MITRE ATT&CK','Knowledge base of adversary tactics and techniques','Mapping attacker behaviour'],
+['Cyber Kill Chain','Seven-stage intrusion model','Recon to actions on objectives'],
+['Diamond Model','Adversary, capability, infrastructure, victim','Intrusion analysis'],
+]},
+{id:'governance',title:'Governance, policy & agreements',cols:['Item','Definition','Tell-tale wording'],tip:'Policy = what and why; standard = mandatory specifics; procedure = how; guideline = recommended.',rows:[
+['Policy','High-level management intent','"Management requires..."'],
+['Standard','Mandatory, specific requirement','"All laptops must use AES-256"'],
+['Procedure','Step-by-step instructions','"Steps to enrol a device"'],
+['Guideline','Recommended, not mandatory','"Should consider..."'],
+['Baseline','Approved minimum configuration','Audit servers against it'],
+['AUP','Acceptable Use Policy','What users may do with company systems'],
+['SOP','Standard operating procedure','Consistent repeatable process'],
+['Playbook','Step-by-step response for a scenario','Phishing playbook in the SOC'],
+['Change management','Approval, impact analysis, backout plan, maintenance window','Backout plan = how to revert'],
+['Data owner','Accountable for classification and access decisions','Usually a business leader'],
+['Data custodian','Operates the controls day to day','IT / DBA'],
+['Data controller / processor','Decides purpose / acts on instructions','GDPR roles'],
+['Data subject','Person the data is about','Has rights, e.g. erasure'],
+['Right to be forgotten','Erasure of personal data on request','GDPR'],
+['Legal hold','Preserve data for litigation','Overrides normal deletion'],
+['Data sovereignty','Data subject to laws of where it is stored','Region choice in cloud'],
+['Data states','At rest, in transit, in use','Different controls per state'],
+['Due diligence / due care','Investigate / act reasonably on findings','Before and after decisions'],
+['Attestation','Formal confirmation that controls are in place','Internal or external'],
+['Right-to-audit clause','Customer may audit the vendor','Vendor contracts'],
+]},
+{id:'risk',title:'Risk & resilience',cols:['Term','Meaning','Example / formula'],tip:'Expect at least one calculation: SLE = AV x EF, ALE = SLE x ARO.',rows:[
+['SLE','Single loss expectancy','Asset value x exposure factor ($200k x 25% = $50k)'],
+['ALE','Annualized loss expectancy','SLE x ARO ($50k x 0.2 = $10k)'],
+['ARO','Annualized rate of occurrence','Once every 5 years = 0.2'],
+['Risk appetite','Amount of risk the organisation will pursue','Set by the board'],
+['Risk tolerance','Acceptable deviation around the appetite','Thresholds'],
+['Inherent / residual risk','Before / after controls','Residual is what remains'],
+['Avoid','Stop the activity','Decommission the service'],
+['Mitigate','Reduce likelihood or impact','Add MFA'],
+['Transfer','Shift the financial impact','Cyber insurance'],
+['Accept','Live with it, documented','Exception with an owner'],
+['Risk register','List of risks, owners, ratings, status','Tracked over time'],
+['RTO','Recovery time objective','Maximum downtime'],
+['RPO','Recovery point objective','Maximum data loss (time since last good copy)'],
+['Hot / warm / cold site','Ready now / partial / space only','Cost rises with readiness'],
+['RAID 0 / 1 / 5 / 6 / 10','Stripe / mirror / parity / double parity / mirror+stripe','RAID 0 has no redundancy'],
+['Full / incremental / differential','All / since last backup / since last full','Differential restore = full + last diff'],
+['Snapshot','Point-in-time copy of a VM or volume','Fast rollback'],
+['3-2-1 backups','3 copies, 2 media, 1 off site','Survives site loss'],
+['UPS / generator','Short-term / long-term power','UPS bridges until the generator starts'],
+]},
+{id:'ir',title:'Incident response & forensics',cols:['Item','Meaning','Remember'],tip:'Order matters. Contain before you eradicate; volatile evidence first.',rows:[
+['Preparation','Policies, tools, training before incidents','Phase 1'],
+['Detection','Identify that an incident is occurring','Alerts, reports'],
+['Analysis','Confirm scope and impact','Sandbox detonation is analysis'],
+['Containment','Limit spread','Isolate hosts, block IPs, disable accounts'],
+['Eradication','Remove the cause','Delete malware, close the vulnerability'],
+['Recovery','Restore to normal operation','Rebuild from known-good images, monitor'],
+['Lessons learned','Post-incident review','Improve the plan'],
+['Order of volatility','Collect most volatile first','CPU/cache, RAM, swap, disk, logs, backups'],
+['Chain of custody','Documented handling of evidence','Who, when, where, why'],
+['Legal hold','Preserve relevant data','Suspends deletion'],
+['E-discovery','Finding electronic evidence for legal cases','Litigation'],
+['Root cause analysis','Find the underlying cause','Prevent recurrence'],
+['Tabletop exercise','Discussion-based walkthrough','No systems touched'],
+['Threat hunting','Proactive search without an alert','Hypothesis driven'],
+]},
+{id:'controls',title:'Control categories & types',cols:['Control','Category / type','Example'],tip:'Category = who/what implements it; type = what it does.',rows:[
+['Technical','Category','Firewall, encryption, EDR'],
+['Managerial','Category','Policy, risk assessment'],
+['Operational','Category','Guards, awareness training, procedures'],
+['Physical','Category','Fences, locks, bollards'],
+['Preventive','Type','Blocks an incident (firewall rule, lock)'],
+['Deterrent','Type','Discourages (warning banner, signage)'],
+['Detective','Type','Identifies (IDS, camera, log review)'],
+['Corrective','Type','Fixes after the fact (restore backup, patch)'],
+['Compensating','Type','Alternative when the primary is not possible'],
+['Directive','Type','Instructs (policy, signed AUP)'],
+]},
+{id:'auth',title:'Identity & access',cols:['Item','What it does','Distinguish from'],tip:'Federation crosses organisations; SSO is one login within one.',rows:[
+['Kerberos','Ticket-based authentication (TGT)','Port 88; needs time sync'],
+['LDAP','Directory queries','Port 389; LDAPS 636'],
+['RADIUS','AAA for network access','Encrypts password only; UDP'],
+['TACACS+','AAA for device administration','Encrypts entire payload; TCP 49'],
+['SAML','XML assertions for web SSO/federation','Enterprise SSO'],
+['OAuth 2.0','Delegated authorization','Grants access tokens, not identity'],
+['OpenID Connect','Authentication on top of OAuth','Login with Google/Microsoft'],
+['802.1X','Port-based network access control','Supplicant, authenticator, authentication server'],
+['EAP-TLS','Certificates on both sides','Strongest common EAP type'],
+['PEAP / EAP-TTLS','TLS tunnel, then password inside','Server certificate only'],
+['MFA factors','Know, have, are, somewhere, do','Two of the same type is not MFA'],
+['Passkeys / FIDO2','Phishing-resistant public-key login','Bound to the site origin'],
+['JIT access','Temporary elevated rights','Reduces standing privilege'],
+['Least privilege','Only the access needed','Not separation of duties'],
+['Separation of duties','No one person completes a critical task','Fraud prevention'],
+]},
+{id:'wireless',title:'Wireless & network security',cols:['Item','Meaning','Remember'],tip:'WPA3 personal uses SAE; enterprise uses 802.1X.',rows:[
+['WPA2-PSK','Shared passphrase, AES-CCMP','Vulnerable to offline dictionary attacks'],
+['WPA3-SAE','Simultaneous Authentication of Equals','Resists offline guessing'],
+['WPA2/3-Enterprise','802.1X with a RADIUS server','Per-user credentials'],
+['WPS','PIN-based setup','Disable it; brute-forceable'],
+['Evil twin','Rogue AP copying a real SSID','Captures credentials'],
+['Deauthentication','Forces clients off the network','Enables evil twin or handshake capture'],
+['Screened subnet (DMZ)','Public services isolated from internal LAN','Reachable from internet, not trusted'],
+['Jump server / bastion','Single hardened admin entry point','Audited, MFA'],
+['Proxy (forward / reverse)','Clients out / internet in','Reverse proxy hides servers'],
+['Port security','Limit MAC addresses per switch port','Stops rogue devices'],
+['DHCP snooping','Trust DHCP offers only on uplinks','Stops rogue DHCP servers'],
+['Air gap','No network connection at all','Highest isolation'],
+]},
+{id:'attacks',title:'Attack quick ID',cols:['Attack','Key indicator','Primary defence'],tip:'Read the indicator in the stem, then match.',rows:[
+['Password spraying','One password across many accounts','MFA, lockout monitoring'],
+['Credential stuffing','Leaked username/password pairs reused','MFA, breached-password checks'],
+['Brute force','Many passwords against one account','Lockout, MFA'],
+['Pass-the-hash','Reuse of NTLM hash without the password','Credential Guard, least privilege'],
+['On-path (MITM)','Certificate warnings, ARP anomalies','TLS, certificate validation'],
+['Replay','Captured valid data resent','Nonces, timestamps'],
+['SQL injection','\' OR 1=1, UNION SELECT','Parameterized queries'],
+['XSS','Script runs in other users\' browsers','Output encoding, CSP'],
+['CSRF','Hidden request using the victim\'s session','Anti-CSRF tokens, SameSite cookies'],
+['SSRF','Server fetches attacker-chosen URLs','Allow-lists, block metadata endpoints'],
+['Directory traversal','../../etc/passwd','Input validation, chroot'],
+['Buffer overflow','Overwrites memory, code execution','Bounds checking, ASLR, DEP'],
+['Race condition (TOCTOU)','Change between check and use','Atomic operations, locking'],
+['Typosquatting','Look-alike domain','Register variants, user training'],
+['Pharming','Correct URL, wrong site (DNS altered)','DNSSEC, secure resolvers'],
+['Watering hole','Compromised site the targets visit','Patching, browser isolation'],
+['Smishing / vishing','SMS / voice phishing','Verification procedures'],
+['DDoS (amplification)','Small requests, huge responses (DNS, NTP)','Rate limiting, scrubbing, CDN'],
+['Rootkit','Hides processes and files from the OS','Secure boot, rebuild'],
+['Logic bomb','Triggers on a condition or date','Code review, separation of duties'],
+['Fileless malware','Runs in memory via PowerShell/WMI','EDR, application control'],
+]},
+];
+// Flatten for search and flashcards.
+function refCards(){const out=[];REF_SECTIONS.forEach(s=>s.rows.forEach(r=>out.push({sec:s.id,secTitle:s.title,cols:s.cols,row:r})));return out;}
+
+let _refState={q:'',sec:'all',mode:'table',deck:[],i:0,flip:false,known:0};
+function _refChip(k,l){
+  const st=_refState;
+  return `<button class="chip${st.sec===k?' selected':''}" data-sec="${esc(k)}" onclick="refSection(this.dataset.sec)">${esc(l)}</button>`;
+}
+function refSection(k){_refState.sec=k;if(_refState.mode==='cards')refDeal();else renderRef();}
+function refToggleMode(){_refState.mode=_refState.mode==='cards'?'table':'cards';if(_refState.mode==='cards')refDeal();else renderRef();}
+function _refCardsHtml(){
+  const st=_refState,c=st.deck[st.i];
+  if(!c)return `<div class="panel">Deck finished: ${st.known} of ${st.deck.length} marked as known. <button class="btn-primary" onclick="refDeal()">Shuffle again</button></div>`;
+  const back=c.cols.slice(1).map((h,j)=>c.row[j+1]?`<div><span>${esc(h)}</span>${esc(c.row[j+1])}</div>`:'').join('');
+  return `<div class="ref-card${st.flip?' flipped':''}" onclick="refFlip()" role="button" tabindex="0" aria-label="Flashcard, press to reveal" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();refFlip()}">
+      <div class="ref-card-k">${esc(c.secTitle)} · ${st.i+1} / ${st.deck.length}</div>
+      <div class="ref-card-front">${esc(c.row[0])}</div>
+      ${st.flip?`<div class="ref-card-back">${back}</div>`:'<div class="ref-card-hint">Tap to reveal</div>'}
+    </div>
+    <div class="ref-card-nav">
+      <button class="btn-secondary" onclick="refStep(-1)">Back</button>
+      <button class="btn-secondary" onclick="refStep(1,false)">Still learning</button>
+      <button class="btn-primary" onclick="refStep(1,true)">Got it</button>
+    </div>
+    <div class="cloud-note" style="text-align:center">${st.known} marked as known this round</div>`;
+}
+function _refTablesHtml(){
+  const st=_refState,q=st.q.trim().toLowerCase();
+  let shown=0;
+  const html=REF_SECTIONS.filter(s=>st.sec==='all'||s.id===st.sec).map(s=>{
+    const rows=s.rows.filter(r=>!q||(s.title+' '+r.join(' ')).toLowerCase().includes(q));
+    if(!rows.length)return '';
+    shown+=rows.length;
+    return `<section class="panel ref-sec" id="ref-${s.id}"><h3>${esc(s.title)} <span class="ref-n">${rows.length}</span></h3>${s.tip?`<p class="ref-tip">${esc(s.tip)}</p>`:''}
+      <div class="ref-table" role="table">
+        <div class="ref-row ref-head" role="row">${s.cols.map(c=>`<div role="columnheader">${esc(c)}</div>`).join('')}</div>
+        ${rows.map(r=>`<div class="ref-row" role="row">${r.map((v,j)=>`<div role="cell" data-h="${esc(s.cols[j])}">${esc(v)}</div>`).join('')}</div>`).join('')}
+      </div></section>`;
+  }).join('');
+  return shown?html:`<div class="panel">Nothing matches "${esc(st.q)}".</div>`;
+}
+function renderRef(){
+  const st=_refState,root=document.getElementById('ref-root');
+  if(!root)return;
+  const chips=[['all','All'],...REF_SECTIONS.map(s=>[s.id,s.title])].map(([k,l])=>_refChip(k,l)).join('');
+  root.innerHTML=`<div class="tab-head"><div class="tab-eyebrow">Cram sheet</div><div class="tab-title">Last-mile reference</div>
+    <div class="tab-sub">Ports, acronyms, crypto, PKI, frameworks, governance, risk maths, incident response and attack tells, written to SY0-701 depth. Search it, or drill it as flashcards.</div></div>
+    <div class="ref-bar">
+      <input class="cloud-input" id="ref-q" type="search" placeholder="Search e.g. 636, OCSP, RPO, SAML" value="${esc(st.q)}" oninput="refSearch(this.value)" aria-label="Search the cram sheet"${st.mode==='cards'?' disabled':''}>
+      <button class="${st.mode==='cards'?'btn-primary':'btn-secondary'}" onclick="refToggleMode()">${st.mode==='cards'?'Show tables':'Flashcards'}</button>
+    </div>
+    <div class="chip-row ref-chips">${chips}</div>
+    <div id="ref-body">${st.mode==='cards'?_refCardsHtml():_refTablesHtml()}</div>`;
+}
+let _refT=null;
+function refSearch(v){
+  _refState.q=v;clearTimeout(_refT);
+  // Re-render only the results so the search box keeps focus and caret.
+  _refT=setTimeout(()=>{const b=document.getElementById('ref-body');if(b)b.innerHTML=_refTablesHtml();},120);
+}
+function refDeal(){const st=_refState;st.deck=shuffle(refCards().filter(c=>st.sec==='all'||c.sec===st.sec));st.i=0;st.flip=false;st.known=0;renderRef();}
+function refFlip(){_refState.flip=!_refState.flip;renderRef();}
+function refStep(d,known){const st=_refState;if(d>0&&known)st.known++;st.i=Math.max(0,st.i+d);st.flip=false;renderRef();}
+
 // ---------- ROUTER ----------
-const ROUTES={'#/':'screen-dashboard','#/exam':'screen-sets','#/study':'screen-study','#/lab':'screen-lab','#/sy801':'screen-sy801','#/review':'screen-review','#/analytics':'screen-analytics','#/settings':'screen-settings'};
+const ROUTES={'#/':'screen-dashboard','#/ref':'screen-ref','#/exam':'screen-sets','#/study':'screen-study','#/lab':'screen-lab','#/sy801':'screen-sy801','#/review':'screen-review','#/analytics':'screen-analytics','#/settings':'screen-settings'};
 let _lastHash=null;
 function route(){
   let h=location.hash||'#/';
@@ -8558,7 +8956,7 @@ function route(){
     return;
   }
   _lastHash=h;
-  const map={'screen-dashboard':renderDashboard,'screen-sets':renderSets,'screen-study':renderStudy,'screen-lab':renderLab,'screen-sy801':renderSY801,'screen-review':renderReview,'screen-analytics':renderAnalytics,'screen-settings':renderSettingsPage};
+  const map={'screen-ref':renderRef,'screen-dashboard':renderDashboard,'screen-sets':renderSets,'screen-study':renderStudy,'screen-lab':renderLab,'screen-sy801':renderSY801,'screen-review':renderReview,'screen-analytics':renderAnalytics,'screen-settings':renderSettingsPage};
   showScreen(ROUTES[h]);
   (map[ROUTES[h]]||renderDashboard)();
   document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.route===h));
