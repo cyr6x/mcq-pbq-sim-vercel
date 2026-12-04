@@ -43,6 +43,12 @@ SY0-701 Security+ exam simulator: five full-length exam forms, drills, interacti
 - The old single "Domain 1-5 · 30 questions" drill cards were removed from `EXAM_SETS`; the study-mode domain filter still exists for free-form drills.
 - Content provenance: the 180 new MCQs and 40 new PBQs were written for this page against the published SY0-701 objective list (no dump content). New items use ids `dx001`-`dx180` and `pbq031`-`pbq070`; every item carries `obj` and a `reference` of the form `Objective X.Y - <topic>`.
 
+## Answer-Pattern Fix + Live Audit (2026-12-04)
+- Bug: the domain-exam branch of `buildExamQuestions()` returned before `_shuffleQuestion`, so domain exams showed stored order, and 57% of stored keys were "A". Domain exams now shuffle; stored keys in `BULK_MCQS`/`DOMAIN_EXPANSION_MCQ` sit at a pseudo-random position per question (whyWrong remapped).
+- `_balanceKeys(S.questions)` runs in `_doLaunch()` after every build: single-answer keys are spread evenly across the letters in random order, and runs of four identical letters are broken up.
+- Eight single-answer stems that said "Which two/three..." (options are pairs) now say "Which pair/set...", so they no longer read like multi-selects.
+- `tests/audit.js`: launches every exam path (5 forms, 15 domain exams, 3 SY0-801 forms, 4 drills), sits all 20 forms and domain exams through the UI with the keys, and checks: key-letter share <= 36% and no run of 4, multi-select stem/count agreement, all/none-of-the-above, key text in stem, exhibit references, letter references in explanations, duplicate stems, whyWrong keys, PBQ keys selectable and supported by the evidence, grading = 1 after clicking the key, 900 for an all-correct sitting, review highlighting, PBQ Lab launch for every family.
+
 ## Cram Sheet Coverage Pass (2026-12-04)
 - Ten sections added after mapping the cram sheet against every SY0-701 objective: physical security & deception (1.2), data types & classification (3.3), architecture & infrastructure incl. fail-open/closed, active/passive, inline/tap, firewall types (3.1-3.2), resilience & recovery testing (3.4), vulnerability management (4.3), assessments & penetration testing (5.5), access control/passwords/PAM (4.6), malware/indicators/specialist attacks (2.4), security operations & automation (4.1, 4.4, 4.5, 4.7), risk management & governance detail (5.1-5.4). Post-quantum row removed earlier as out of scope.
 

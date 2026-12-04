@@ -19,17 +19,17 @@ const flag = (area, msg) => findings.push(area + ': ' + msg);
   const paths = await W(`(()=>{const res=[];
     const share=qs=>{const s=qs.filter(q=>q.type==='mcq-single');const c={};s.forEach(q=>{const l=q.options.find(o=>o.correct).id;c[l]=(c[l]||0)+1;});
       const max=Math.max(0,...Object.values(c));return {n:s.length,max,top:Object.keys(c).find(k=>c[k]===max),c};};
-    const run=(label,cfg)=>{_resetForLaunch(cfg);buildExamQuestions();res.push({label,...share(S.questions)});};
+    const run=(label,cfg)=>{_resetForLaunch(cfg);buildExamQuestions();_balanceKeys(S.questions);res.push({label,...share(S.questions)});};
     EXAM_VARIANTS.forEach(v=>run(v.label,{mode:'exam',variant:v.id,label:v.label}));
     ['1.0','2.0','3.0','4.0','5.0'].forEach(d=>[1,2,3].forEach(k=>run('Domain '+d+' exam '+k,{mode:'exam',timeLimit:1800,label:'D',launchOpts:{explicitIds:domainExamIds(d,k)}})));
     [1,2,3].forEach(v=>run('SY0-801 v'+v,{mode:'exam',track:'801',variant:v}));
     [10,20,45,65].forEach(n=>run('Drill '+n,{mode:'study',count:n}));
     S.questions=[];return res;})()`);
-  paths.forEach(r => { if (r.n >= 12 && r.max / r.n > 0.45) flag('pattern', `${r.label}: ${r.max}/${r.n} keys are "${r.top}"`); });
+  paths.forEach(r => { if (r.n >= 12 && r.max / r.n > 0.36) flag('pattern', `${r.label}: ${r.max}/${r.n} keys are "${r.top}"`); });
   // run of identical keys in a row (e.g. A,A,A,A,A)
-  const runs = await W(`(()=>{const out=[];EXAM_VARIANTS.forEach(v=>{_resetForLaunch({mode:'exam',variant:v.id,label:v.label});buildExamQuestions();
+  const runs = await W(`(()=>{const out=[];EXAM_VARIANTS.forEach(v=>{_resetForLaunch({mode:'exam',variant:v.id,label:v.label});buildExamQuestions();_balanceKeys(S.questions);
     let last='',n=0,max=0;S.questions.filter(q=>q.type==='mcq-single').forEach(q=>{const l=q.options.find(o=>o.correct).id;n=l===last?n+1:1;last=l;max=Math.max(max,n);});out.push({v:v.label,max});});S.questions=[];return out;})()`);
-  runs.forEach(r => { if (r.max >= 6) flag('pattern', `${r.v}: ${r.max} identical keys in a row`); });
+  runs.forEach(r => { if (r.max >= 4) flag('pattern', `${r.v}: ${r.max} identical keys in a row`); });
 
   // ---------- 2. MCQ logic across the whole bank ----------
   const mcq = await W(`(()=>{const out=[];const all=[...SEED_QUESTIONS,...SY801_MCQS];
@@ -62,7 +62,7 @@ const flag = (area, msg) => findings.push(area + ': ' + msg);
       if(!logs.includes(q.attackerIP))out.push(id+': attacker IP '+q.attackerIP+' never appears in the logs');
       const aip=(String(q.correctAsset).match(/[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+|[A-Z]+-[A-Z0-9-]+/)||[])[0];
       if(aip&&!logs.includes(aip))out.push(id+': key asset '+aip+' never appears in the logs');
-      const vals=(q.affectedAssets||[]).map(a=>String(a).split(' ')[0]);if(new Set(vals).size!==vals.length)out.push(id+': two asset options share an address');
+      const vals=(q.affectedAssets||[]).map(a=>(String(a).match(/^[0-9.]+|^[A-Za-z0-9-]+[.][A-Za-z0-9.-]+/)||[String(a)])[0]);if(new Set(vals).size!==vals.length)out.push(id+': two asset options share an address');
       if(logs.toLowerCase().includes(String(q.correctAttack).toLowerCase()))out.push(id+': logs print the answer');
     }
     if(t==='pbq-firewall'){q.rules.forEach(r=>{if(!['Allow','Deny','Drop','Reject'].includes(r.correct))out.push(id+': rule '+r.id+' key "'+r.correct+'" is not a selectable action');});
@@ -103,7 +103,7 @@ const flag = (area, msg) => findings.push(area + ': ' + msg);
   }
 
   // ---------- 5. PBQ Lab: every family launches and renders ----------
-  const lab = await W(`(()=>{const out=[];pbqFamilies().forEach(f=>{try{launchPbqFamily(f);if(!S.questions.length)out.push(f.type+': lab launched with no items');abandonLiveExam();S.endTime=Date.now();restartExam();}catch(e){out.push(f.type+': '+e.message);}});return out;})()`);
+  const lab = await W(`(()=>{const out=[];pbqFamilies().forEach(f=>{try{launchPbqFamily(f);if(!S.questions.length)out.push(f.type+': lab launched with no items');abandonLiveExam();S.endTime=Date.now();discardExamSnapshot();restartExam();}catch(e){out.push(f.type+': '+e.message);}});return out;})()`);
   lab.forEach(m => flag('lab', m));
 
   if (errs.length) flag('runtime', errs.slice(0, 5).join(' | '));
