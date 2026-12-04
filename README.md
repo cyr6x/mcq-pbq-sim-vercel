@@ -13,6 +13,7 @@ Live: [22mcq-pbq-sim-vercel22.vercel.app](https://22mcq-pbq-sim-vercel22.vercel.
 - **Post-exam review inside the exam shell** — score summary (scaled /900, correct, partial, incorrect, incomplete, flagged), filters, and read-only item views with green/red/dashed-green option states, full explanations, distractor breakdowns and PBQ model solutions. Prev/Next and Back-to-Grid controls work on desktop and mobile.
 - **Study mode and drills** with explanations, hints, domain focus, weakest-topic retests and mixed MCQ + PBQ sessions.
 - **PBQ Lab** with nine families plus a mixed set, untimed and fully explained.
+- **Cram sheet**: searchable ports, acronyms, crypto, PKI, frameworks, governance, risk maths, IR and attack tells, with a flashcard drill.
 - **Analytics** — readiness, domain accuracy, weak objectives, activity heatmap, score trend and attempt history.
 - **Light / dark / AMOLED themes**, optional Supabase sync, and a resumable exam snapshot.
 
@@ -71,6 +72,10 @@ node tests/examsim.js
 
 ```bash
 node tests/mobile.js
+```
+
+```bash
+node tests/cram.js
 ```
 
 `tests/cloudsync.js` checks cloud sync end to end; it needs a Postgres with `supabase/schema.sql` applied and `node tests/fakerest.js` running (`npm i pg`).
