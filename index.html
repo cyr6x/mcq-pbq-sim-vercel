@@ -1768,6 +1768,36 @@ html[data-theme="light"] .ref-table{border-color:var(--border);}
   .ref-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;}
   .ref-chips .chip{flex-shrink:0;}
 }
+
+/* ================================================================
+   FOCUS PASS for the compact exam layout: no card frame, one quiet
+   selection counter, neutral navigation buttons, wider reading column.
+================================================================ */
+#exam-screen[data-layout="compact"] .xwrap{max-width:900px;padding:6px 16px 8px;}
+#exam-screen[data-layout="compact"] .xcard{background:transparent;background-image:none;border:none;box-shadow:none;border-radius:0;padding:14px 2px 28px;}
+#exam-screen[data-layout="compact"] .xcard::before{display:none;}
+#exam-screen[data-layout="compact"] .xcard .q-stem{font-size:16px;line-height:1.65;margin-bottom:18px;}
+@media (min-width:900px){#exam-screen[data-layout="compact"] .xcard .q-stem{font-size:17.5px;}}
+#exam-screen[data-layout="compact"] .xcard .opt-row{background:transparent;box-shadow:none;border-color:var(--hairline);}
+html[data-theme="light"] #exam-screen[data-layout="compact"] .xcard .opt-row{border-color:var(--border);}
+#exam-screen[data-layout="compact"] .xcard .opt-row:not(.readonly):hover{background:var(--surface2);transform:none;}
+#exam-screen[data-layout="compact"] .xcard .opt-row.selected{background:var(--accent-dim);box-shadow:none;}
+#exam-screen[data-layout="compact"] .xcard .opt-row.selected .opt-label{background:var(--accent);box-shadow:none;}
+/* one selection counter instead of tag + badge */
+#exam-screen[data-layout="compact"] .q-meta-tag.multi{display:none;}
+#exam-screen[data-layout="compact"][data-meta="off"] .q-meta:not(:has(.q-meta-tag.pbq)){display:none;}
+#exam-screen[data-layout="compact"] .xcard .multi-badge{display:inline-flex;align-items:center;gap:6px;background:none;border:none;padding:0;margin:0 0 10px;font-size:12px;font-weight:600;color:var(--text-dim);}
+#exam-screen[data-layout="compact"] .xcard .multi-badge strong{display:none;}
+#exam-screen[data-layout="compact"] .xcard .multi-badge .sel-count{background:var(--surface2);color:var(--text-muted);border:1px solid var(--hairline);font-family:var(--font-mono);}
+#exam-screen[data-layout="compact"] .xcard .multi-badge .sel-count.complete{background:var(--accent-dim);color:var(--accent);border-color:transparent;}
+/* quieter bottom bar */
+#exam-screen[data-layout="compact"][data-ephase="item"]:not([data-review-mode="true"]) .xbottom{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none;gap:8px;}
+#exam-screen[data-layout="compact"] .xb-btn{min-height:42px;background:transparent;box-shadow:none;font-weight:500;color:var(--text-muted);}
+#exam-screen[data-layout="compact"] .xb-btn:not(:disabled):hover{background:var(--surface2);color:var(--text);}
+#exam-screen[data-layout="compact"] .xb-next{background:transparent;color:var(--text);border-color:var(--border-light);box-shadow:none;font-weight:600;}
+#exam-screen[data-layout="compact"] .xb-next:hover{border-color:var(--accent);color:var(--accent);}
+#exam-screen[data-layout="compact"] .xb-next.last{color:var(--accent);border-color:var(--accent);}
+@media (min-width:600px){#exam-screen[data-layout="compact"][data-ephase="item"]:not([data-review-mode="true"]) .xbottom{grid-template-columns:repeat(4,minmax(0,130px));}}
 </style>
 </head>
 <body>
