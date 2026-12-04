@@ -174,6 +174,21 @@ const section = s => console.log('# ' + s);
   ok(ci.clearMcq.length <= 5, 'phrase-answer MCQs where the key is 1.5x longer than every distractor: ' + ci.clearMcq.join(','));
   ok(ci.clearPbq <= 3, 'PBQ decisions where the key is 1.5x longer: ' + ci.clearPbq);
 
+  section('SY0-701 scope and answer leaks');
+  const sc = await W(`(()=>{
+    const pool=[...SEED_QUESTIONS,...PBQ_EXAM_POOL];
+    const bad=/\\b(quantum|post-quantum|Shor|CMMC|FedRAMP|DFARS|COBIT|FERPA|GLBA|PIPEDA|CCPA|Kerberoast\\w*|CloudTrail|GuardDuty|AWS|Azure AD|FIPS ?140|SP 800-131A)\\b/i;
+    const scope=pool.filter(q=>bad.test(JSON.stringify(q))).map(q=>q.id);
+    const leakRules=PBQ_EXAM_POOL.filter(q=>q.type==='pbq-firewall').flatMap(q=>q.rules.filter(r=>!r.locked&&/must|should be|not authori[sz]ed|bypasses/i.test(r.description||'')).map(r=>q.id+':'+r.description));
+    const leakLogs=PBQ_EXAM_POOL.filter(q=>q.type==='pbq-log').filter(q=>{const txt=(q.logs||[]).map(l=>l.msg).join(' ').toLowerCase();
+      return txt.includes(String(q.correctAttack).toLowerCase())||/possible c2|stuffing pattern|layer-7 ddos|geoip block applied/.test(txt);}).map(q=>q.id);
+    const pbq2=PBQ_SEEDS.find(q=>q.id==='pbq002');const srcs=new Set((pbq2.logs||[]).filter(l=>/WEB:|IDS:/.test(l.msg)&&!/customer/.test(l.msg)).map(l=>(l.msg.match(/198\\.51\\.100\\.\\d+/)||[])[0]).filter(Boolean));
+    return {scope,leakRules,leakLogs,pbq2Single:srcs.size===1&&!/ddos/i.test(pbq2.correctAttack)};})()`);
+  ok(!sc.scope.length, 'no out-of-scope terms in exam content: ' + sc.scope.join(','));
+  ok(!sc.leakRules.length, 'firewall rule labels do not reveal the action: ' + sc.leakRules.join('; '));
+  ok(!sc.leakLogs.length, 'log PBQs do not print their own answer: ' + sc.leakLogs.join(','));
+  ok(sc.pbq2Single, 'pbq002: single attack source keyed as DoS, not DDoS');
+
   section('full-credit and blank exams via the engine');
   for (const v of [1, 3]) {
     const r = await W(`(()=>{_doLaunch({mode:'exam',variant:${v},label:'Full Exam'});
