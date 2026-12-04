@@ -43,6 +43,9 @@ SY0-701 Security+ exam simulator: five full-length exam forms, drills, interacti
 - The old single "Domain 1-5 · 30 questions" drill cards were removed from `EXAM_SETS`; the study-mode domain filter still exists for free-form drills.
 - Content provenance: the 180 new MCQs and 40 new PBQs were written for this page against the published SY0-701 objective list (no dump content). New items use ids `dx001`-`dx180` and `pbq031`-`pbq070`; every item carries `obj` and a `reference` of the form `Objective X.Y - <topic>`.
 
+## Cram Sheet Coverage Pass (2026-12-04)
+- Ten sections added after mapping the cram sheet against every SY0-701 objective: physical security & deception (1.2), data types & classification (3.3), architecture & infrastructure incl. fail-open/closed, active/passive, inline/tap, firewall types (3.1-3.2), resilience & recovery testing (3.4), vulnerability management (4.3), assessments & penetration testing (5.5), access control/passwords/PAM (4.6), malware/indicators/specialist attacks (2.4), security operations & automation (4.1, 4.4, 4.5, 4.7), risk management & governance detail (5.1-5.4). Post-quantum row removed earlier as out of scope.
+
 ## Full Content Audit (2026-12-04)
 Every MCQ and PBQ was read against the SY0-701 objectives.
 - **Out of scope, replaced**: r042 and dx042 (post-quantum cryptography is SY0-601/SY0-801, not 701), s004 (offensive C2 tradecraft), s013 (CMMC/DFARS/FedRAMP), s014 (COBIT/SOX 404), dx166 (audit sampling technique). Cram sheet post-quantum row removed. r159 COBIT distractor -> ISO 31000.
