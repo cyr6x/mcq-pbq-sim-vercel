@@ -24,7 +24,7 @@ const ok = (c, m) => { if (c) { pass++; } else { fail++; console.log('  FAIL: ' 
 
   // ---- launch Full Exam A through the UI
   await E(`location.hash='#/exam'`); await p.waitForTimeout(300);
-  await p.click('.set-card.exam-set >> nth=0');
+  await p.click('.set-card.exam-set >> nth=0'); await p.click('#brief-start');
   await p.waitForTimeout(400);
   ok(await E(`document.getElementById('exam-screen').classList.contains('active')`), 'exam screen active');
   const total = await E(`window.eval('S.questions.length')`);

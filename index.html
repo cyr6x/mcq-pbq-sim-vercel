@@ -1803,6 +1803,38 @@ html[data-theme="light"] #exam-screen[data-layout="compact"] .xcard .opt-row{bor
 #exam-screen[data-layout="compact"] .xb-next:hover{border-color:var(--accent);color:var(--accent);}
 #exam-screen[data-layout="compact"] .xb-next.last{color:var(--accent);border-color:var(--accent);}
 @media (min-width:600px){#exam-screen[data-layout="compact"][data-ephase="item"]:not([data-review-mode="true"]) .xbottom{grid-template-columns:repeat(4,minmax(0,130px));}}
+
+/* ---- exam briefing, strike-out, highlighter ---- */
+.brief-box{max-width:460px;text-align:left}
+.brief-kicker{font:500 11px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);margin-bottom:8px}
+.brief-title{font-size:22px;font-weight:600;letter-spacing:-.01em;margin:0 0 16px;color:var(--text)}
+.brief-facts{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin:0 0 18px;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.brief-facts div{padding:10px 0}
+.brief-facts div+div{padding-left:14px;border-left:1px solid var(--border)}
+.brief-facts dt{font-size:11px;color:var(--text-dim);margin-bottom:3px}
+.brief-facts dd{margin:0;font:600 17px/1.2 var(--font-mono);color:var(--text)}
+.brief-facts small{font:400 11px var(--font-ui);color:var(--text-dim)}
+.brief-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.brief-label{font-size:12px;color:var(--text-muted)}
+.seg{display:inline-flex;border:1px solid var(--border-light);border-radius:6px;overflow:hidden}
+.seg-b{background:transparent;border:0;color:var(--text-muted);font:500 12px var(--font-ui);padding:7px 11px;cursor:pointer}
+.seg-b+.seg-b{border-left:1px solid var(--border-light)}
+.seg-b.on{background:var(--text);color:var(--bg)}
+.brief-aids{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px;font-size:12.5px;color:var(--text-muted)}
+.brief-aids li{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.brief-note{font-size:12px;color:var(--text-dim);margin:0 0 4px}
+kbd{font:500 10.5px/1 var(--font-mono);padding:3px 5px;border:1px solid var(--border-light);border-bottom-width:2px;border-radius:4px;color:var(--text);background:var(--surface2)}
+.opt-row{position:relative}
+.opt-strike{flex:none;margin-left:auto;align-self:center;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:5px;background:transparent;color:var(--text-dim);cursor:pointer;opacity:.55}
+.opt-strike:hover,.opt-strike:focus-visible{opacity:1;background:var(--surface3);color:var(--text)}
+.opt-row.struck .opt-text{text-decoration:line-through;text-decoration-thickness:1.5px;color:var(--text-dim)}
+.opt-row.struck .opt-label{opacity:.45}
+.opt-row.struck .opt-strike{opacity:1;color:var(--warning)}
+mark.hl{background:rgba(250,204,21,.28);color:inherit;border-radius:2px;padding:0 1px;cursor:pointer;box-shadow:inset 0 -1px 0 rgba(250,204,21,.7)}
+.hl-pop{position:fixed;z-index:9999;padding:6px 12px;border-radius:6px;border:1px solid var(--border-light);background:var(--text);color:var(--bg);font:600 12px var(--font-ui);cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.hl-pop[hidden]{display:none}
+.hint-sub{color:var(--text-dim);font-size:10px;margin-left:4px}
+@media (max-width:520px){.brief-facts dd{font-size:15px}.seg-b{padding:7px 8px}}
 </style>
 </head>
 <body>
@@ -2047,6 +2079,15 @@ html[data-theme="light"] #exam-screen[data-layout="compact"] .xcard .opt-row{bor
 
 <!-- ==================== MODALS ==================== -->
 <!-- End Exam Confirm -->
+<div class="modal-overlay" id="modal-brief" role="dialog" aria-modal="true" aria-labelledby="brief-title">
+  <div class="modal-box brief-box">
+    <div id="brief-body"></div>
+    <div class="modal-btns">
+      <button class="modal-btn-cancel" data-on-click="cancelBrief()">Not now</button>
+      <button class="modal-btn-confirm" id="brief-start" data-on-click="startBriefed()">Start exam</button>
+    </div>
+  </div>
+</div>
 <div class="modal-overlay" id="modal-end">
   <div class="modal-box">
     <div class="modal-title">End exam?</div>

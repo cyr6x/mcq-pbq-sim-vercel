@@ -43,7 +43,7 @@ async function swipe(p, dx) {
     await p.tap('#nav-scrim', { position: { x: vp.width - 20, y: vp.height / 2 } }); await p.waitForTimeout(250);
     ok(!(await W(`document.getElementById('app-nav').classList.contains('open')`)), name + ': tapping outside closes the menu');
     // launch a full exam from the UI
-    await p.tap('.set-card.exam-set >> nth=0'); await p.waitForTimeout(400);
+    await p.tap('.set-card.exam-set >> nth=0'); await p.tap('#brief-start'); await p.waitForTimeout(400);
     ok(await W(`document.getElementById('exam-screen').dataset.layout`) === 'compact', name + ': compact layout auto-selected');
     ok(!(await vis(p, '#tabbar')), name + ': tab bar hidden during the exam');
     const mi = await W(`S.questions.findIndex(q=>q.type==='mcq-single')`);

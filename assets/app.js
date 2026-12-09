@@ -11,7 +11,7 @@ const ACTIONS=new Set(('applyExamLayout backToDashboardFromReview backToReviewGr
  'refToggleMode renderExamReview resumeAttemptNow resumeFromModal retakeExam retestIds revealField reviewNext reviewOrGrid '+
  'reviewPrev route setExamLayout setPref setPrefBool setTheme showReview showScreen startPendingLaunch submitExam '+
  'toggleDrawer toggleExamMeta toggleFlag toggleFullscreen togglePause triggerEndExam updateACL updateLogAns '+
- 'updateVulnRemediation weakestTwenty').split(' '));
+ 'updateVulnRemediation weakestTwenty setBriefTiming startBriefed cancelBrief clearHighlights').split(' '));
 const _ACT_CACHE=new Map();
 function _parseActions(src){
   if(_ACT_CACHE.has(src)) return _ACT_CACHE.get(src);
@@ -4019,6 +4019,7 @@ function renderQ() {
   const stem = document.createElement('div');
   stem.className = 'q-stem';
   stem.innerHTML = fmt(q.stem||'');
+  if (!S.reviewMode) _applyHighlights(q, stem);
   card.appendChild(stem);
 
   // Answer interface
@@ -4038,6 +4039,8 @@ function renderQ() {
     default: card.appendChild(Object.assign(document.createElement('p'),{textContent:'Loading...',style:'color:var(--text-muted)'}));
   }
 
+  if (!S.reviewMode && (q.type==='mcq-single'||q.type==='mcq-multi')) _addStrikeButtons(q, card);
+
   if (S.reviewMode) {
     renderReviewChrome(q, card, isPBQ);
     area.appendChild(card);
@@ -4047,15 +4050,15 @@ function renderQ() {
     return;
   }
 
-  // Study mode hint + explanation
-  if (S.mode==='study' && !isPBQ) {
+  // Hint (available in every mode, recorded in the score report) + study explanation
+  if (!isPBQ && q.options) {
     const hintPanel = document.createElement('div');
     hintPanel.className = 'hint-panel';
     hintPanel.id = `hint-${q.id}`;
     if (!S.hintUsed.has(q.id)) {
       const hintBtn = document.createElement('button');
       hintBtn.className = 'hint-btn';
-      hintBtn.innerHTML = 'Hint <span style="color:var(--text-dim);font-size:10px">(rules out one wrong option)</span>';
+      hintBtn.innerHTML = 'Hint <span class="hint-sub">rules out one wrong option'+(S.mode==='exam'?' · noted in your report':'')+'</span>';
       hintBtn.onclick = () => { S.hintUsed.add(q.id); hintBtn.remove(); showHint(q, hintPanel); };
       card.appendChild(hintBtn);
     } else {
@@ -4063,7 +4066,7 @@ function renderQ() {
     }
     card.appendChild(hintPanel);
 
-    if (S.showExplanations && isAnswered(q.id)) {
+    if (S.mode==='study' && S.showExplanations && isAnswered(q.id)) {
       renderExplanation(q, card);
     }
   }
@@ -4073,6 +4076,86 @@ function renderQ() {
   S._scrollTop = false;
   updateNavigator();
 }
+
+// ---- strike-out --------------------------------------------------------
+const _STRIKE_SVG='<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M11 4.6C10.4 3.6 9.3 3 8 3 6.3 3 5 3.9 5 5.2c0 1 .7 1.6 2 2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M5 11.4c.6 1 1.7 1.6 3 1.6 1.7 0 3-.9 3-2.2 0-.5-.2-.9-.5-1.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M2.5 8.5h11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+function isStruck(qid,oid){ return !!(S.struck&&S.struck[qid]&&S.struck[qid].includes(oid)); }
+function toggleStrike(qid,oid){
+  S.struck=S.struck||{}; const cur=S.struck[qid]||[];
+  const i=cur.indexOf(oid); if(i>=0)cur.splice(i,1); else cur.push(oid);
+  if(cur.length)S.struck[qid]=cur; else delete S.struck[qid];
+}
+function _addStrikeButtons(q, card){
+  card.querySelectorAll('.opt-row').forEach(row=>{
+    const oid=row.dataset.opt; const on=isStruck(q.id,oid);
+    row.classList.toggle('struck',on);
+    const b=document.createElement('button');
+    b.type='button'; b.className='opt-strike'; b.innerHTML=_STRIKE_SVG;
+    b.setAttribute('aria-pressed',on?'true':'false');
+    b.setAttribute('aria-label',(on?'Restore option ':'Strike out option ')+oid);
+    b.title=(on?'Restore':'Strike out')+' (Shift+'+oid+')';
+    b.addEventListener('click',e=>{e.stopPropagation();toggleStrike(q.id,oid);renderQ();});
+    b.addEventListener('keydown',e=>e.stopPropagation());
+    row.appendChild(b);
+    // choosing an option clears its strike
+    row.addEventListener('click',()=>{ if(isStruck(q.id,oid)){toggleStrike(q.id,oid);row.classList.remove('struck');} });
+  });
+}
+// ---- stem highlighter ---------------------------------------------------
+function _wrapRange(root,start,end,idx){
+  const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT); const nodes=[]; let n;
+  while((n=tw.nextNode()))nodes.push(n);
+  let pos=0;
+  nodes.forEach(t=>{
+    const len=t.nodeValue.length, a=pos, z=pos+len; pos=z;
+    if(z<=start||a>=end)return;
+    const s0=Math.max(start,a)-a, s1=Math.min(end,z)-a;
+    let mid=t; if(s0>0)mid=t.splitText(s0); if(s1-s0<mid.nodeValue.length)mid.splitText(s1-s0);
+    const m=document.createElement('mark'); m.className='hl'; m.dataset.hl=String(idx);
+    m.title='Click to remove highlight';
+    mid.parentNode.insertBefore(m,mid); m.appendChild(mid);
+  });
+}
+function _applyHighlights(q, stem){
+  const list=(S.hl&&S.hl[q.id])||[];
+  list.forEach((txt,i)=>{ const at=stem.textContent.indexOf(txt); if(at>=0)_wrapRange(stem,at,at+txt.length,i); });
+  stem.addEventListener('click',e=>{
+    const m=e.target.closest&&e.target.closest('mark.hl'); if(!m)return;
+    const i=+m.dataset.hl; const arr=S.hl[q.id]||[]; arr.splice(i,1);
+    if(!arr.length)delete S.hl[q.id]; renderQ();
+  });
+}
+function _stemSelection(){
+  const sel=window.getSelection&&window.getSelection(); if(!sel||sel.isCollapsed||!sel.rangeCount)return null;
+  const stem=document.querySelector('#content-area .q-stem'); if(!stem)return null;
+  const r=sel.getRangeAt(0); if(!stem.contains(r.commonAncestorContainer))return null;
+  const txt=sel.toString().replace(/\s+/g,' ').trim(); if(txt.length<2||txt.length>240)return null;
+  if(stem.textContent.indexOf(txt)<0)return null;
+  return {txt,rect:r.getBoundingClientRect()};
+}
+function highlightSelection(){
+  const q=S.questions[S.currentIdx]; const s0=_stemSelection(); if(!q||!s0||S.reviewMode)return false;
+  S.hl=S.hl||{}; const arr=S.hl[q.id]||(S.hl[q.id]=[]);
+  if(!arr.includes(s0.txt)&&arr.length<12)arr.push(s0.txt);
+  window.getSelection().removeAllRanges(); _hidePop(); renderQ(); return true;
+}
+function clearHighlights(){ const q=S.questions[S.currentIdx]; if(q&&S.hl){delete S.hl[q.id];renderQ();} }
+function _hidePop(){ const p=document.getElementById('hl-pop'); if(p)p.hidden=true; }
+(function(){
+  const pop=document.createElement('button'); pop.type='button'; pop.id='hl-pop'; pop.className='hl-pop'; pop.hidden=true;
+  pop.textContent='Highlight'; pop.addEventListener('mousedown',e=>e.preventDefault());
+  pop.addEventListener('click',()=>highlightSelection());
+  const show=()=>setTimeout(()=>{
+    const ex=document.getElementById('exam-screen'); if(!ex||!ex.classList.contains('active')||S.reviewMode){_hidePop();return;}
+    const s0=_stemSelection(); if(!s0){_hidePop();return;}
+    if(!pop.isConnected)document.body.appendChild(pop);
+    pop.hidden=false;
+    const top=Math.max(8,s0.rect.top-40), left=Math.min(window.innerWidth-100,Math.max(8,s0.rect.left+s0.rect.width/2-44));
+    pop.style.top=top+'px'; pop.style.left=left+'px';
+  },10);
+  document.addEventListener('mouseup',show); document.addEventListener('touchend',show);
+  document.addEventListener('selectionchange',()=>{ if(!_stemSelection())_hidePop(); });
+})();
 
 function showHint(q, panel) {
   if (!q.options) return;
@@ -5811,6 +5894,11 @@ document.addEventListener('keydown',e=>{
     if(e.key==='['){e.preventDefault();prevClick();return;}
     if(e.key==='f'||e.key==='F'){e.preventDefault();toggleFlag();return;}
     if(e.key==='p'||e.key==='P'){e.preventDefault();togglePause();return;}
+    if((e.key==='h'||e.key==='H')&&highlightSelection()){e.preventDefault();return;}
+    if(e.shiftKey&&(q.type==='mcq-single'||q.type==='mcq-multi')&&/^[A-Ea-e]$/.test(e.key)){
+      const L=e.key.toUpperCase(); if(q.options&&q.options.some(o=>o.id===L)){e.preventDefault();toggleStrike(q.id,L);renderQ();}
+      return;
+    }
     const key=e.key.toUpperCase();
     let letter=['A','B','C','D','E'].includes(key)?key:null;
     if(!letter&&/^[1-9]$/.test(key)&&(q.type==='mcq-single'||q.type==='mcq-multi')){
@@ -5869,6 +5957,7 @@ function saveExamSnapshot(){
       examFocus:S.examFocus,showExplanations:S.showExplanations,timeLimit:S.timeLimit||null,
       examVariant:S.examVariant||1,sessionLabel:S.sessionLabel||null,
       examTrack:S.examTrack||'701',sy801Tag:S.sy801Tag||null,lastCfg:S.lastCfg||null,
+      struck:S.struck||{},hl:S.hl||{},hints:[...(S.hintUsed||[])],hintPick:S.hintPick||{},timing:S.timing||'standard',
       savedAt:Date.now()});
   }catch(e){}
 }
@@ -5898,7 +5987,10 @@ function resumeExamFromSnapshot(){
   S.examVariant=d.examVariant||1;S.sessionLabel=d.sessionLabel||null;
   S.examTrack=d.examTrack==='801'?'801':'701';S.sy801Tag=d.sy801Tag||null;S.lastCfg=d.lastCfg||null;
   S.showExplanations=!!d.showExplanations;
-  S.reviewMode=false;S.reviewPhase=false;S.reviewFilter='all';S.timeWarnShown=false;S.hintUsed=new Set();
+  S.reviewMode=false;S.reviewPhase=false;S.reviewFilter='all';S.timeWarnShown=false;
+  S.hintUsed=new Set(Array.isArray(d.hints)?d.hints:[]);S.hintPick=d.hintPick||{};
+  S.struck=d.struck&&typeof d.struck==='object'?d.struck:{};S.hl=d.hl&&typeof d.hl==='object'?d.hl:{};
+  S.timing=d.timing==='pressure'?'pressure':'standard';
   S.pausedMs=0;S.pauseStart=null;
   $('paused-badge').classList.add('hidden');
   _syncTrackChrome();
@@ -6221,9 +6313,11 @@ function recordAttempt(mode){
     if(ok)correct++;
     const pd=perDom[q.domain]||(perDom[q.domain]={n:0,ok:0});
     pd.n++;if(ok)pd.ok++;
-    return{id:q.id,d:q.domain,type:q.type,ok,sc:Math.round(sc*100)/100,sec:Math.round(_questionTimings[q.id]||0)};
+    const it={id:q.id,d:q.domain,type:q.type,ok,sc:Math.round(sc*100)/100,sec:Math.round(_questionTimings[q.id]||0)};
+    if(q.obj)it.obj=q.obj; if(S.hintUsed&&S.hintUsed.has(q.id))it.h=true;
+    return it;
   });
-  const rec={mode,at:Date.now(),key:'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),variant:S.examVariant||null,label:S.sessionLabel||null,track:S.examTrack||'701',total:items.length,correct,
+  const rec={mode,timing:S.timing||'standard',limit:S.timeLimit||null,at:Date.now(),key:'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),variant:S.examVariant||null,label:S.sessionLabel||null,track:S.examTrack||'701',total:items.length,correct,
     score:weightedMax?Math.round(weightedPts/weightedMax*100):0,
     dur:Math.round(((S.endTime||Date.now())-(S.startTime||Date.now())-(S.pausedMs||0))/1000),items};
   const attempts=_loadJson(ATTEMPTS_KEY,[]);attempts.push(rec);
@@ -6263,6 +6357,7 @@ function _resetForLaunch(cfg){
   S.mode=cfg.mode||'study';S.currentIdx=0;S.reviewMode=false;S.reviewPhase=false;S.reviewFilter='all';
   S.flags=new Set();S.answers={};S.startTime=Date.now();S.endTime=null;
   S.timeWarnShown=false;S.hintUsed=new Set();S.hintPick={};S.pausedMs=0;S.pauseStart=null;
+  S.struck={};S.hl={};S.timing='standard';
   S.timeLimit=cfg.timeLimit||null;
   Object.keys(_questionTimings).forEach(k=>delete _questionTimings[k]);
   S.studyCount=cfg.count||20;S.studyDomain=cfg.domain||'all';
@@ -6285,6 +6380,63 @@ function launchSession(cfg){
     else return;
   }
   if(hasExamSnapshot()){_pendingCfg=cfg;openModal('modal-resume');return;}
+  _launchOrBrief(cfg);
+}
+// Exam-mode sessions open on a briefing screen; the clock starts on "Start exam".
+let _briefCfg=null;
+function _launchOrBrief(cfg){
+  if(cfg&&cfg.mode==='exam'&&!cfg.briefed){openBriefing(cfg);return;}
+  _doLaunch(cfg);
+}
+function _baseLimit(cfg){ return cfg.baseLimit||cfg.timeLimit||5400; }
+function _pressureLimit(base){ return Math.max(300,Math.round(base*75/90/60)*60); }
+function openBriefing(cfg){
+  _briefCfg=JSON.parse(JSON.stringify(cfg));
+  const base=_baseLimit(_briefCfg);
+  const fixed=(_briefCfg.launchOpts||{}).explicitIds;
+  let n=90,pbq=0;
+  if(Array.isArray(fixed)){n=fixed.length;}
+  else if(_briefCfg.track==='801'){n=90;pbq=null;}
+  else {pbq=(pbqForms()[(_briefCfg.variant||1)-1]||[]).length;}
+  const timing=PREFS.timing==='pressure'?'pressure':'standard';
+  const mins=x=>Math.round(x/60);
+  const b=$('brief-body'); if(!b)return _doLaunch(Object.assign(cfg,{briefed:true}));
+  b.innerHTML=`
+    <div class="brief-kicker">${esc(_briefCfg.track==='801'?'SY0-801 preview':'SY0-701')}</div>
+    <h2 class="brief-title" id="brief-title">${esc(_briefCfg.label||'Exam')}</h2>
+    <dl class="brief-facts">
+      <div><dt>Questions</dt><dd>${n}${pbq?` <small>incl. ${pbq} PBQs</small>`:''}</dd></div>
+      <div><dt>Time</dt><dd id="brief-time">${mins(timing==='pressure'?_pressureLimit(base):base)} min</dd></div>
+      <div><dt>Pass mark</dt><dd>750 <small>of 900</small></dd></div>
+    </dl>
+    <div class="brief-row"><span class="brief-label">Timing</span>
+      <div class="seg" role="radiogroup" aria-label="Timing">
+        <button type="button" role="radio" class="seg-b${timing==='standard'?' on':''}" aria-checked="${timing==='standard'}" data-on-click="setBriefTiming('standard')">Standard · ${mins(base)} min</button>
+        <button type="button" role="radio" class="seg-b${timing==='pressure'?' on':''}" aria-checked="${timing==='pressure'}" data-on-click="setBriefTiming('pressure')">Pressure · ${mins(_pressureLimit(base))} min</button>
+      </div></div>
+    <ul class="brief-aids">
+      <li><kbd>P</kbd> pause the clock</li>
+      <li><kbd>F</kbd> flag for review</li>
+      <li><kbd>Shift</kbd>+<kbd>A</kbd>–<kbd>D</kbd> strike out an option</li>
+      <li>Select text, then <kbd>H</kbd> to highlight</li>
+      <li>Hints are available and noted in your score report</li>
+      <li><kbd>M</kbd> menu and question map · <kbd>?</kbd> all shortcuts</li>
+    </ul>
+    <p class="brief-note">Unanswered questions score zero, so answer everything before time runs out.</p>`;
+  openModal('modal-brief');
+  setTimeout(()=>{const s=$('brief-start');if(s)s.focus();},30);
+}
+function setBriefTiming(v){
+  PREFS.timing=v==='pressure'?'pressure':'standard'; savePrefs();
+  if(_briefCfg){ const c=_briefCfg; closeModal('modal-brief'); openBriefing(c); }
+}
+function cancelBrief(){ _briefCfg=null; closeModal('modal-brief'); }
+function startBriefed(){
+  if(!_briefCfg)return;
+  const cfg=_briefCfg; _briefCfg=null; closeModal('modal-brief');
+  const base=_baseLimit(cfg);
+  cfg.briefed=true; cfg.baseLimit=base; cfg.timing=PREFS.timing==='pressure'?'pressure':'standard';
+  cfg.timeLimit=cfg.timing==='pressure'?_pressureLimit(base):base;
   _doLaunch(cfg);
 }
 // Spread single-answer keys evenly across the letters for the whole session,
@@ -6314,6 +6466,8 @@ function _doLaunch(cfg){
   abandonLiveExam();
   _resetForLaunch(cfg);
   S.lastCfg=JSON.parse(JSON.stringify(cfg||{}));
+  delete S.lastCfg.briefed; if(S.lastCfg.baseLimit){S.lastCfg.timeLimit=S.lastCfg.baseLimit;}
+  S.timing=cfg.timing==='pressure'?'pressure':'standard';
   buildExamQuestions();
   _balanceKeys(S.questions);
   if(cfg.timeLimit)S.timeRemaining=cfg.timeLimit;
@@ -6333,7 +6487,7 @@ function resumeFromModal(){
 function startPendingLaunch(){
   if(hasExamSnapshot())discardExamSnapshot();
   const cfg=_pendingCfg;_pendingCfg=null;
-  _doLaunch(cfg||{mode:'study',count:20});
+  _launchOrBrief(cfg||{mode:'study',count:20});
 }
 function retestIds(ids){
   const list=[...new Set(ids)].slice(0,25);

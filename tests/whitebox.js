@@ -308,10 +308,10 @@ const section = s => console.log('# ' + s);
 
   section('results actions');
   const ra = await W(`(()=>{_doLaunch({mode:'exam',variant:2,label:'Full Exam B'});submitExam();
-    retakeExam();const r={live:isExamLive(),label:S.sessionLabel,variant:S.examVariant,n:S.questions.length,t:S.timeRemaining};
+    retakeExam();startBriefed();const r={live:isExamLive(),label:S.sessionLabel,variant:S.examVariant,n:S.questions.length,t:S.timeRemaining};
     abandonLiveExam();S.endTime=Date.now();restartExam();
     _doLaunch({mode:'exam',timeLimit:1800,explain:false,label:'Domain 2 · Exam 1',launchOpts:{explicitIds:domainExamIds('2.0',1)}});submitExam();
-    retakeExam();r.dl=S.sessionLabel;r.dn=S.questions.length;r.dt=S.timeRemaining;
+    retakeExam();startBriefed();r.dl=S.sessionLabel;r.dn=S.questions.length;r.dt=S.timeRemaining;
     abandonLiveExam();S.endTime=Date.now();submitExam();backToDashboardFromReview();
     r.dash=document.getElementById('screen-dashboard').classList.contains('active');r.rm=S.reviewMode;return r;})()`);
   ok(ra.live && ra.label === 'Full Exam B' && ra.variant === 2 && ra.n === 90 && ra.t === 5400, 'Retake relaunches the same full form ' + JSON.stringify(ra));
