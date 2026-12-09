@@ -24,7 +24,7 @@ const ok = (c, m) => { if (c) { pass++; } else { fail++; console.log('  FAIL: ' 
 
   // ---- launch Full Exam A through the UI
   await E(`location.hash='#/exam'`); await p.waitForTimeout(300);
-  await p.click('.set-card.exam-set >> nth=0');
+  await p.click('.set-card.exam-set >> nth=0'); await p.click('#brief-start');
   await p.waitForTimeout(400);
   ok(await E(`document.getElementById('exam-screen').classList.contains('active')`), 'exam screen active');
   const total = await E(`window.eval('S.questions.length')`);
@@ -97,17 +97,17 @@ const ok = (c, m) => { if (c) { pass++; } else { fail++; console.log('  FAIL: ' 
   ok(await E(`document.getElementById('modal-end').classList.contains('open')`), 'end-exam modal opens');
   const unText = await E(`document.getElementById('m-unanswered').textContent`);
   ok(+unText === exp.un, `modal incomplete count ${unText} vs ${exp.un}`);
-  await p.click('#modal-end .btn-danger, #modal-end [onclick*="submitExam"]');
+  await p.click('#modal-end .btn-danger, #modal-end [data-on-click*="submitExam"]');
   await p.waitForTimeout(400);
   ok(await E(`document.getElementById('results-screen').classList.contains('active')`), 'results screen shows');
   await p.screenshot({ path: `${OUT}/${TAG}-results.png`, fullPage: true });
   const scaled = +(await E(`document.getElementById('r-score').textContent`));
   const expScaled = exp.raw < 70 ? Math.round(100 + exp.raw / 70 * 650) : Math.round(750 + (exp.raw - 70) / 30 * 150);
   ok(scaled === expScaled, `scaled ${scaled} vs ${expScaled}`);
-  const stats = await E(`[...document.querySelectorAll('#r-stats .r-stat')].map(x=>x.querySelector('.r-stat-n').textContent)`);
-  ok(+stats[0] === exp.c, `correct ${stats[0]} vs ${exp.c}`);
-  ok(+stats[1] === exp.pa, `partial ${stats[1]} vs ${exp.pa}`);
-  ok(+stats[3] === exp.un, `skipped ${stats[3]} vs ${exp.un}`);
+  const stats = await E(`Object.fromEntries([...document.querySelectorAll('#r-stats .r-stat')].map(x=>[x.dataset.k,+x.querySelector('.r-stat-n').textContent||0]))`);
+  ok(stats.correct === exp.c, `correct ${stats.correct} vs ${exp.c}`);
+  ok((stats.partial||0) === exp.pa, `partial ${stats.partial} vs ${exp.pa}`);
+  ok(stats.skipped === exp.un, `skipped ${stats.skipped} vs ${exp.un}`);
   const att = await E(`JSON.parse(localStorage.getItem('sy0701_attempts_v2'))`);
   ok(att.length === 1 && att[0].total === 90 && att[0].mode === 'exam', 'one 90-item exam attempt recorded');
   ok(att[0].score === exp.raw, `attempt score ${att[0].score} vs raw ${exp.raw}`);

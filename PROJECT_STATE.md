@@ -4,17 +4,18 @@
 SY0-701 Security+ exam simulator: five full-length exam forms, drills, interactive PBQ practice, post-exam review and analytics, plus a clearly labelled **experimental SY0-801 (V8) preview section**. Deployed as a single static page.
 
 ## Stack
-- frontend: vanilla HTML/CSS/JS, one file (`index.html`), no build step
+- frontend: vanilla HTML/CSS/JS, no build step: `index.html` (markup), `assets/app.js`, `assets/app.css`, `assets/boot.js`, `assets/fonts/` (IBM Plex, OFL)
 - backend: none (static hosting); optional Supabase for cross-device sync
-- database: browser localStorage (authoritative); Supabase `public.attempts` (optional mirror)
-- auth: none locally; Supabase anonymous sign-in when cloud sync is configured
+- database: browser localStorage (authoritative); Supabase `sim_attempts` via `sim_push`/`sim_pull`/`sim_forget` RPCs (optional mirror)
+- auth: none; a random sync key scopes cloud rows (only its sha256 is stored)
 - deployment: Vercel static (`vercel.json`, outputDirectory `.`)
 - repo: `cyr6x/mcq-pbq-sim-vercel`
 
 ## Architecture Facts
-- Single `<script>` block holds the engine + shell. `const S` is a lexical global (not on `window`); tests must use `window.eval`.
+- `assets/app.js` holds the engine + shell (classic script). `const S` is a lexical global (not on `window`); tests must use `window.eval`.
+- No inline handlers: markup uses `data-on-click|change|input|keydown|focus|blur="fn(args);fn2()"`. `_parseActions` parses literals, object/array literals, `this.x`, `event.x` and calls to names in the `ACTIONS` allow-list. **Add any new handler function to `ACTIONS`** or it is refused (tests/csp.js catches this).
 - Screen system: `.screen.active`. Hash router `route()` reads `location.hash`; `ROUTES` maps hashes to screens. The exam screen is a full-screen flow protected from routing while live (`isExamLive()`).
-- Question bank: `SEED_V1` (15) + `BULK_MCQS` (255) + `DOMAIN_EXPANSION_MCQ` (180) = **450 MCQs**, exactly **90 per domain**; `PBQ_SEEDS` = **70 PBQs across 9 families** (30 original + 40 in `DOMAIN_EXPANSION_PBQ`, pushed onto the array at load; at least 9 PBQs per domain) (`pbq-firewall`, `pbq-log`, `pbq-sequence`, `pbq-placement`, `pbq-compliance`, `pbq-vulnscan`, `pbq-crypto`, `pbq-terminal`, `pbq-packet`).
+- Question bank: `SEED_V1` (15) + `BULK_MCQS` (255) + `DOMAIN_EXPANSION_MCQ` (180) + `EXHIBIT_MCQ` (30, with `evidence`) = **480 MCQs** (92/96/95/104/93 per domain); `PBQ_SEEDS` = **70 PBQs across 9 families** (30 original + 40 in `DOMAIN_EXPANSION_PBQ`, pushed onto the array at load; at least 9 PBQs per domain) (`pbq-firewall`, `pbq-log`, `pbq-sequence`, `pbq-placement`, `pbq-compliance`, `pbq-vulnscan`, `pbq-crypto`, `pbq-terminal`, `pbq-packet`).
 - Exam forms: `EXAM_VARIANTS` = A–E with deterministic seeds. `EXAM_PBQ_DISTRIBUTION = [5,4,6,5,4]` (24 PBQs allocated). `partitionPBQsByForm(pool, 5)` returns five disjoint PBQ slices (zero cross-form overlap, type variety maximised per form); cached by `pbqForms()`.
 - Form order: `buildStrictExamOrder(pbqs, mcqs, variantId)` interleaves PBQs into the 90 items using seeded per-PBQ segments (one PBQ per segment, never at index 0 or 89), so PBQs are scattered rather than clustered. Exam = 90 items / 5400 s.
 - Review: post-exam review runs **inside `#exam-screen`**. `showReview(filter)` sets `S.reviewMode`, `#exam-screen[data-review-mode="true"]` and `data-ephase="review"`; `renderExamReview(f)` paints the grid from `#exam-review-phase`; `openReviewItem(i)` sets `data-ephase="item"` and renders the read-only item with `renderReviewChrome()`.
@@ -104,8 +105,20 @@ Every MCQ and PBQ was read against the SY0-701 objectives.
   13. Dashboard stat captions corrected: "Questions · served across all sessions" (it counts skipped items) and "Mastered · seen 2+ times, right last time".
 - **Tests committed** in `tests/` (excluded from Vercel by `.vercelignore`). Run with a local server: `python3 -m http.server 8000`, then `node tests/whitebox.js` (142 assertions) and `node tests/examsim.js [screenshot-dir]` (123 assertions, full 90-item Form A driven through the UI). `BASE_URL` overrides the page URL. Requires Playwright + Chromium.
 
+## Modernisation Pass (2026-12-09)
+- Security: CSP and headers in `vercel.json`; scripts and CSS external; dispatcher replaces 107 inline handlers; Google Fonts replaced by self-hosted Plex; `_cleanRemoteRow`/`_cleanItem` validate synced rows; legacy JWT keys whose role is not `anon` are refused.
+- Forms: `mcqForms()` deals MCQs to the five forms by domain weight from one seeded deck per domain; overlap 3–4 per pair (was 15–20); 410 of 480 MCQs used. `_formTargets` gives per-form domain targets.
+- Exhibits: 30 `ex0xx` MCQs; `renderEvidence` supports `text` (pre) as well as log/table/terminal/packet; evidence renders between stem and options.
+- Exam conditions: exam-mode launches go through `openBriefing` → `startBriefed`; `PREFS.timing` (`standard`|`pressure` = 75/90); `S.struck`, `S.hl`, hints and timing are in the snapshot; attempts store `timing`, per-item `obj` and `h` (hint).
+- Report: `OBJ701` (28 official titles), `renderObjectiveReport`, `_resultStats` (tiles keyed by `data-k`).
+- Learning: `srsState()` replays attempts (1/3/7 days); `dueReviewIds`, `launchDueReview`, `objectiveStats`, `weakObjectives`, `launchWeakSpot`.
+- Dashboard: `PREFS.examDate`, `nextBestAction()`, readiness SVG; analytics `objectiveMapHtml`, `pacingHtml`.
+- Design: tokens at the end of `assets/app.css` (DESIGN SYSTEM v2). Default theme `amoled` (Black); `slate` = Graphite; `light` = Paper.
+- Accessibility: one h1 per screen with focus on route change, skip link, `#timer-sr` announcements, focus on each new question stem.
+- Tests: `conditions.js` 29, `learning.js` 20, `dashboard.js` 27, `csp.js` 38, plus whitebox 162, examsim 125, mobile 114, cram 31, cloudsync 25, audit 0 findings.
+
 ## Current Feature / Task
-Per-domain exam sets shipped on top of an expanded 450-MCQ / 70-PBQ bank. Next up is the remaining 701 rework: PBQ scope retagging to official objectives, the pairwise-overlap variation engine for full forms, objective mini-sections, cheatsheet `pbq-match` PBQs and liquid-glass chrome.
+Modernisation pass done (see above). Next: other CompTIA exams, then monetisation and operations (see Next Actions).
 
 ## Implemented
 - Five full-length forms (A–E) with 5/4/6/5/4 PBQs and zero cross-form duplication; each form carries distinct PBQ types.
@@ -155,7 +168,9 @@ Per-domain exam sets shipped on top of an expanded 450-MCQ / 70-PBQ bank. Next u
 - Static deploy config (`vercel.json`, no build).
 
 ## Important Files
-- `index.html`: entire app (markup, CSS, engine, shell).
+- `index.html`: markup and dialogs.
+- `assets/app.js`: engine, UI, dispatcher. `assets/app.css`: styles (design system v2 at the end).
+- `tests/serve.js`: static server that applies `vercel.json` headers (used by `tests/csp.js`).
 - `supabase/schema.sql`: attempts table + RLS.
 - `vercel.json`: static no-build configuration.
 
@@ -167,6 +182,7 @@ Per-domain exam sets shipped on top of an expanded 450-MCQ / 70-PBQ bank. Next u
 - Inline SVG icons instead of an icon dependency → single-file deploy stays intact.
 
 ## Next Actions
-1. Verify cloud sync against a real Supabase project (create project, run schema, enable anonymous auth).
-2. Optional content QA: expand `whyWrong` coverage beyond the current subset.
-3. Optional: add per-form analytics that compare Form A–E attempts side by side.
+1. Verify cloud sync against the real Supabase project (run `supabase/schema.sql`, paste URL and publishable key in Settings).
+2. Multi-exam support (Network+, A+, CySA+): split banks per exam, exam registry with blueprint weights and objective titles.
+3. Monetisation and operations: accounts, payments, content licensing review, error monitoring, backups.
+4. Optional content QA: expand `whyWrong` coverage beyond the current subset.

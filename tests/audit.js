@@ -43,7 +43,7 @@ const flag = (area, msg) => findings.push(area + ': ' + msg);
       if(q.type==='mcq-multi'&&nWord&&/(TWO|THREE|FOUR)/.test(up)&&!up.includes(nWord))out.push(q.id+': stem count disagrees with selectCount '+q.selectCount);
       q.options.forEach(o=>{if(/^(all|none|both) of the above/i.test(o.text))out.push(q.id+': "'+o.text+'" option');});
       q.options.filter(o=>o.correct).forEach(o=>{const t=o.text.trim();if(t.split(' ').length>=3&&st.toLowerCase().includes(t.toLowerCase()))out.push(q.id+': key text appears verbatim in the stem');});
-      if(/\\b(exhibit|shown below|the following (log|diagram|output|table))\\b/i.test(st))out.push(q.id+': stem refers to an exhibit that is not shown');
+      if(!q.evidence&&/\\b(exhibit|shown below|the following (log|diagram|output|table))\\b/i.test(st))out.push(q.id+': stem refers to an exhibit that is not shown');
       if(/\\b(option|answer|choice)s?\\s+[A-E]\\b/i.test(q.explanation||''))out.push(q.id+': explanation refers to a letter, which changes after shuffling');
       const k=words(st).sort().join(' ');if(stems.has(k))out.push(q.id+': same stem as '+stems.get(k));stems.set(k,q.id);
       const ww=q.whyWrong||{};Object.keys(ww).forEach(l=>{const o=q.options.find(o=>o.id===l);if(!o)out.push(q.id+': whyWrong key '+l+' has no option');else if(o.correct)out.push(q.id+': whyWrong written for the correct option '+l);});

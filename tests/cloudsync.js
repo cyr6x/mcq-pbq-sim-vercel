@@ -95,8 +95,19 @@ const waitIdle = d => d.p.waitForFunction(() => !window.eval('_cloud.busy') && w
   ok(await A.W(`_cloud.status`) === 'online', 'back online → synced');
   if (PSQL) ok(dbCount() === start + 3, 'offline attempt reached the server');
 
+  // --- rows from the server are untrusted: hostile fields are dropped or clamped
+  await A.W(`cloudRpc('sim_push',{p_key:cloudCfg().syncKey,p_rows:[{client_key:'evil-1',mode:'exam',track:'701',variant:900,label:'<img src=x>',score:100,correct:2,total:2,duration:10,items:[{id:'<img src=x onerror=1>',ok:true},{id:'q1',ok:'yes',d:'9.0',type:'<b>'}],at:new Date().toISOString()}]})`);
+  await A.W(`cloudSyncNow()`); await waitIdle(A);
+  const evil = await A.W(`_loadJson(ATTEMPTS_KEY,[]).find(a=>a.key==='evil-1')`);
+  ok(evil && evil.variant === 99 && evil.correct === 2 && evil.items.length === 1 && evil.items[0].ok === false && evil.items[0].d === null && evil.items[0].type === 'mcq-single',
+     'hostile server row is sanitised (bad ids dropped, values clamped): ' + JSON.stringify(evil && {v:evil.variant,c:evil.correct,items:evil.items}));
+  await A.W(`(()=>{const a=_loadJson(ATTEMPTS_KEY,[]).filter(x=>x.key!=='evil-1');_saveJson(ATTEMPTS_KEY,a);return a.length})()`);
+
   // --- different sync key sees nothing
   const C = await device(b, 'C');
+  const fakeJwt = 'eyJhbGciOiJIUzI1NiJ9.' + Buffer.from(JSON.stringify({role:'service_role'})).toString('base64').replace(/=+$/,'') + '.sig';
+  r = await connect(C, URL_, fakeJwt);
+  ok(r.status === 'error' && !r.cfg, 'a legacy service_role JWT is refused before any request');
   r = await connect(C, URL_, KEY);
   ok(r.status === 'online' && await C.W(`_loadJson(ATTEMPTS_KEY,[]).length`) === 0, 'a different sync key cannot see this history');
 
