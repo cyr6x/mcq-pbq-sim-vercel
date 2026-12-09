@@ -206,17 +206,17 @@ const section = s => console.log('# ' + s);
     const r = await W(`(()=>{_doLaunch({mode:'exam',variant:${v},label:'Full Exam'});
       S.questions.forEach(q=>S.answers[q.id]=__oracle(q));submitExam();
       return {scaled:+document.getElementById('r-score').textContent,pf:document.getElementById('r-pf').textContent,
-        stats:[...document.querySelectorAll('#r-stats .r-stat-n')].map(x=>x.textContent)};})()`);
-    ok(r.scaled === 900 && /PASS/.test(r.pf), `form ${v} all-correct → 900 PASS (${r.scaled} ${r.pf})`);
-    ok(r.stats[0] === '90' && r.stats[2] === '0', `form ${v} all-correct stats ${r.stats.join(',')}`);
+        stats:Object.fromEntries([...document.querySelectorAll('#r-stats .r-stat')].map(x=>[x.dataset.k,+x.querySelector('.r-stat-n').textContent||0]))};})()`);
+    ok(r.scaled === 900 && /^Pass$/.test(r.pf), `form ${v} all-correct → 900 Pass (${r.scaled} ${r.pf})`);
+    ok(r.stats.correct === 90 && r.stats.wrong === 0, `form ${v} all-correct stats ${JSON.stringify(r.stats)}`);
     await W(`exitReviewMode();restartExam()`);
   }
   const blank = await W(`(()=>{_doLaunch({mode:'exam',variant:2,label:'Full Exam B'});submitExam();
     const m=reviewMetrics();
-    return {scaled:+document.getElementById('r-score').textContent,stats:[...document.querySelectorAll('#r-stats .r-stat-n')].map(x=>x.textContent),m};})()`);
+    return {scaled:+document.getElementById('r-score').textContent,stats:Object.fromEntries([...document.querySelectorAll('#r-stats .r-stat')].map(x=>[x.dataset.k,+x.querySelector('.r-stat-n').textContent||0])),m};})()`);
   ok(blank.scaled < 750, 'blank exam fails: ' + blank.scaled);
-  ok(+blank.stats[0] + +blank.stats[1] + +blank.stats[2] + +blank.stats[3] === 90, 'results tiles sum to 90: ' + blank.stats.slice(0, 4).join('+'));
-  ok(+blank.stats[2] === blank.m.incorrect && +blank.stats[3] === blank.m.incomplete, `results Incorrect/Skipped match review metrics (${blank.stats[2]}/${blank.stats[3]} vs ${blank.m.incorrect}/${blank.m.incomplete})`);
+  ok(blank.stats.correct + (blank.stats.partial||0) + blank.stats.wrong + blank.stats.skipped === 90, 'results tiles sum to 90: ' + JSON.stringify(blank.stats));
+  ok(blank.stats.wrong === blank.m.incorrect && blank.stats.skipped === blank.m.incomplete, `results Incorrect/Unanswered match review metrics (${blank.stats.wrong}/${blank.stats.skipped} vs ${blank.m.incorrect}/${blank.m.incomplete})`);
   await W(`exitReviewMode();restartExam()`);
 
   section('mid-exam review must not leak correctness');

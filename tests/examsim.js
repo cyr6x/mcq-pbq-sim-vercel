@@ -104,10 +104,10 @@ const ok = (c, m) => { if (c) { pass++; } else { fail++; console.log('  FAIL: ' 
   const scaled = +(await E(`document.getElementById('r-score').textContent`));
   const expScaled = exp.raw < 70 ? Math.round(100 + exp.raw / 70 * 650) : Math.round(750 + (exp.raw - 70) / 30 * 150);
   ok(scaled === expScaled, `scaled ${scaled} vs ${expScaled}`);
-  const stats = await E(`[...document.querySelectorAll('#r-stats .r-stat')].map(x=>x.querySelector('.r-stat-n').textContent)`);
-  ok(+stats[0] === exp.c, `correct ${stats[0]} vs ${exp.c}`);
-  ok(+stats[1] === exp.pa, `partial ${stats[1]} vs ${exp.pa}`);
-  ok(+stats[3] === exp.un, `skipped ${stats[3]} vs ${exp.un}`);
+  const stats = await E(`Object.fromEntries([...document.querySelectorAll('#r-stats .r-stat')].map(x=>[x.dataset.k,+x.querySelector('.r-stat-n').textContent||0]))`);
+  ok(stats.correct === exp.c, `correct ${stats.correct} vs ${exp.c}`);
+  ok((stats.partial||0) === exp.pa, `partial ${stats.partial} vs ${exp.pa}`);
+  ok(stats.skipped === exp.un, `skipped ${stats.skipped} vs ${exp.un}`);
   const att = await E(`JSON.parse(localStorage.getItem('sy0701_attempts_v2'))`);
   ok(att.length === 1 && att[0].total === 90 && att[0].mode === 'exam', 'one 90-item exam attempt recorded');
   ok(att[0].score === exp.raw, `attempt score ${att[0].score} vs raw ${exp.raw}`);

@@ -11,7 +11,7 @@ const ACTIONS=new Set(('applyExamLayout backToDashboardFromReview backToReviewGr
  'refToggleMode renderExamReview resumeAttemptNow resumeFromModal retakeExam retestIds revealField reviewNext reviewOrGrid '+
  'reviewPrev route setExamLayout setPref setPrefBool setTheme showReview showScreen startPendingLaunch submitExam '+
  'toggleDrawer toggleExamMeta toggleFlag toggleFullscreen togglePause triggerEndExam updateACL updateLogAns '+
- 'updateVulnRemediation weakestTwenty setBriefTiming startBriefed cancelBrief clearHighlights').split(' '));
+ 'updateVulnRemediation weakestTwenty launchWeakSpot launchDueReview setBriefTiming startBriefed cancelBrief clearHighlights').split(' '));
 const _ACT_CACHE=new Map();
 function _parseActions(src){
   if(_ACT_CACHE.has(src)) return _ACT_CACHE.get(src);
@@ -5528,6 +5528,92 @@ function setResultRing(p,passed,ofText,markDeg,kicker){
   requestAnimationFrame(()=>requestAnimationFrame(()=>ring.style.setProperty('--p',Math.round(p*10)/10)));
 }
 
+// Official SY0-701 objective titles (CompTIA exam objectives v5.0).
+const OBJ701={
+ "1.1":"Compare and contrast various types of security controls",
+ "1.2":"Summarize fundamental security concepts",
+ "1.3":"Explain the importance of change management processes and the impact to security",
+ "1.4":"Explain the importance of using appropriate cryptographic solutions",
+ "2.1":"Compare and contrast common threat actors and motivations",
+ "2.2":"Explain common threat vectors and attack surfaces",
+ "2.3":"Explain various types of vulnerabilities",
+ "2.4":"Given a scenario, analyze indicators of malicious activity",
+ "2.5":"Explain the purpose of mitigation techniques used to secure the enterprise",
+ "3.1":"Compare and contrast security implications of different architecture models",
+ "3.2":"Given a scenario, apply security principles to secure enterprise infrastructure",
+ "3.3":"Compare and contrast concepts and strategies to protect data",
+ "3.4":"Explain the importance of resilience and recovery in security architecture",
+ "4.1":"Given a scenario, apply common security techniques to computing resources",
+ "4.2":"Explain the security implications of proper hardware, software, and data asset management",
+ "4.3":"Explain various activities associated with vulnerability management",
+ "4.4":"Explain security alerting and monitoring concepts and tools",
+ "4.5":"Given a scenario, modify enterprise capabilities to enhance security",
+ "4.6":"Given a scenario, implement and maintain identity and access management",
+ "4.7":"Explain the importance of automation and orchestration related to secure operations",
+ "4.8":"Explain appropriate incident response activities",
+ "4.9":"Given a scenario, use data sources to support an investigation",
+ "5.1":"Summarize elements of effective security governance",
+ "5.2":"Explain elements of the risk management process",
+ "5.3":"Explain the processes associated with third-party risk assessment and management",
+ "5.4":"Summarize elements of effective security compliance",
+ "5.5":"Explain types and purposes of audits and assessments",
+ "5.6":"Given a scenario, implement security awareness practices"
+};
+function objTitle(o,track){ return ((track||S.examTrack)==='801'?SY801_OBJECTIVES:OBJ701)[o]||''; }
+const _objSort=(a,b)=>{const [x1,y1]=a.split('.').map(Number),[x2,y2]=b.split('.').map(Number);return x1-x2||y1-y2;};
+// Score-report pieces shared by exam and study results.
+function _resultStats(){
+  const qs=S.questions;
+  const correct=qs.filter(q=>computeScore(q)>=0.999).length;
+  const skipped=qs.filter(q=>!isAnswered(q.id)).length;
+  const partial=qs.filter(q=>{const sc=computeScore(q);return sc>0&&sc<0.999;}).length;
+  const wrong=qs.length-correct-partial-skipped;
+  const used=S.startTime?Math.max(0,Math.floor(((S.endTime||Date.now())-S.startTime-(S.pausedMs||0))/1000)):0;
+  const hints=qs.filter(q=>S.hintUsed&&S.hintUsed.has(q.id)).length;
+  $('r-stats').innerHTML=`
+    <div class="r-stat" data-k="correct"><div class="r-stat-n green">${correct}</div><div class="r-stat-l">Correct</div></div>
+    <div class="r-stat" data-k="wrong"><div class="r-stat-n red">${wrong}</div><div class="r-stat-l">Incorrect</div></div>
+    ${partial?`<div class="r-stat" data-k="partial"><div class="r-stat-n amber">${partial}</div><div class="r-stat-l">Partial credit</div></div>`:''}
+    <div class="r-stat" data-k="skipped"><div class="r-stat-n">${skipped}</div><div class="r-stat-l">Unanswered</div></div>
+    <div class="r-stat" data-k="time"><div class="r-stat-n">${fmtClock(used)}</div><div class="r-stat-l">Time used${S.timeLimit?` of ${Math.round(S.timeLimit/60)}m`:''}</div></div>`;
+  return {correct,partial,wrong,skipped,used,hints};
+}
+function _resultContext(st){
+  const bits=[];
+  if(S.mode==='exam')bits.push(S.timing==='pressure'?'Pressure timing':'Standard timing');
+  if(st.hints)bits.push(`${st.hints} hint${st.hints===1?'':'s'} used`);
+  if(S.flags&&S.flags.size)bits.push(`${S.flags.size} flagged`);
+  return bits.join(' · ');
+}
+function renderObjectiveReport(){
+  const by={};
+  S.questions.forEach(q=>{ if(!q.obj)return; const o=by[q.obj]||(by[q.obj]={n:0,miss:0});
+    o.n++; if(computeScore(q)<0.999)o.miss++; });
+  const missed=Object.keys(by).filter(o=>by[o].miss).sort(_objSort);
+  S.lastMissedObjs=missed;
+  const el=$('r-objs'); if(!el)return;
+  if(!missed.length){ el.innerHTML='<p class="obj-none">No objectives missed. Every item answered correctly.</p>'; return; }
+  el.innerHTML=`<ol class="obj-list">${missed.map(o=>`<li>
+      <span class="obj-n">${esc(o)}</span>
+      <span class="obj-t">${esc(objTitle(o)||domLabel(o.split('.')[0]+'.0'))}</span>
+      <span class="obj-m">${by[o].miss}<small>/${by[o].n}</small></span></li>`).join('')}</ol>
+    <div class="obj-actions">
+      <button class="btn-result ghost" data-on-click="retestIds(missedLastTime())">Retest the missed questions</button>
+      ${S.examTrack==='801'?'':`<button class="btn-result ghost" data-on-click="launchWeakSpot()">Drill these objectives</button>`}
+    </div>`;
+}
+function _renderPbqCard(pbqResults){
+  const card=document.querySelector('.pbq-breakdown-card'), pbqEl=$('r-pbqs');
+  if(card)card.hidden=!pbqResults.length;
+  if(!pbqResults.length){pbqEl.innerHTML='';return;}
+  pbqEl.innerHTML=pbqResults.map(({q,score})=>`
+      <div class="pbq-result-row">
+        <span class="pbq-type-label">${esc(q.title||q.type)}</span>
+        <div class="pbq-score-chips">${Array.from({length:5},(_,i)=>`<div class="pbq-score-chip ${i<Math.round(score*5)?'on':'off'}"></div>`).join('')}</div>
+        <span class="pbq-pct ${score>=0.7?'pass':'fail'}">${Math.round(score*100)}%</span>
+      </div>`).join('');
+}
+
 function computeAndShowResults() {
   recordAttempt('exam');
   const domainScores={};
@@ -5561,75 +5647,36 @@ function computeAndShowResults() {
 
   // Results UI
   const scoreEl=$('r-score');scoreEl.textContent=scaled;scoreEl.className=`score-val ${passed?'pass':'fail'}`;
-  const pfEl=$('r-pf');pfEl.textContent=passed?'✓ PASS':'✗ FAIL';pfEl.className=`pass-fail-badge ${passed?'pass':'fail'}`;
-  $('r-raw').textContent=`Raw: ${rawPct}% (${S.questions.length} questions weighted)`;
-  $('r-headline').textContent=passed?'Congratulations!':'Keep Studying';
+  const pfEl=$('r-pf');pfEl.textContent=passed?'Pass':'Fail';pfEl.className=`pass-fail-badge ${passed?'pass':'fail'}`;
+  $('r-raw').textContent=`Raw ${rawPct}% · PBQs count double`;
+  $('r-headline').textContent=passed?'Pass':'Below the pass mark';
   const track=S.examTrack==='801'?'SY0-801 (V8) Experimental Preview':'SY0-701 CompTIA Security+';
-  $('r-domains-h').textContent='Domain Performance';$('r-pbqs-h').textContent='PBQ Performance';
-  $('r-retake-lbl').textContent='Retake Exam';
+  $('r-domains-h').textContent='Performance by domain';$('r-pbqs-h').textContent='Performance-based questions';
+  $('r-retake-lbl').textContent='Retake this form';
   document.getElementById('results-screen').dataset.kind='exam';
   setResultRing(Math.max(0,Math.min(100,(scaled-100)/8)),passed,'of 900',(750-100)/800*360,(S.sessionLabel||'Exam')+' · complete');
-  $('r-sub').textContent=`${track} · Scaled Score: ${scaled} · ${passed?'PASS (≥750)':'FAIL (<750)'}`;
-
-  // Time-pressured detection (questions answered in last 5 mins)
-  const examDuration = S.endTime - S.startTime - (S.pausedMs || 0);
-  const timePressured = S.questions.filter(q => {
-    const t = _questionTimings[q.id];
-    return t && isAnswered(q.id) && t < 30;
-  }).length;
-
-  const correct = S.questions.filter(q => computeScore(q) >= 0.999).length;
-  const partial = S.questions.filter(q => { const sc=computeScore(q); return sc>0 && sc<0.999; }).length;
-  // Stats with time-pressured
-  const tm = Math.floor(timeUsed / 60), ts = timeUsed % 60;
-  const avgTime = S.questions.length ? Math.round(timeUsed / S.questions.length) : 0;
-  $('r-stats').innerHTML = `
-    <div class="r-stat"><div class="r-stat-n green">${correct}</div><div class="r-stat-l">Correct</div></div>
-    <div class="r-stat"><div class="r-stat-n amber">${partial}</div><div class="r-stat-l">Partial</div></div>
-    <div class="r-stat"><div class="r-stat-n red">${S.questions.length - correct - partial - S.questions.filter(q => !isAnswered(q.id)).length}</div><div class="r-stat-l">Incorrect</div></div>
-    <div class="r-stat"><div class="r-stat-n">${S.questions.filter(q => !isAnswered(q.id)).length}</div><div class="r-stat-l">Skipped</div></div>
-    <div class="r-stat"><div class="r-stat-n amber">${S.flags.size}</div><div class="r-stat-l">Flagged</div></div>
-    <div class="r-stat"><div class="r-stat-n">${avgTime}s</div><div class="r-stat-l">Avg/Q</div></div>
-    <div class="r-stat"><div class="r-stat-n">${tm}:${String(ts).padStart(2, '0')}</div><div class="r-stat-l">Time Used</div></div>
-  `;
+  const st=_resultStats();
+  $('r-sub').textContent=`${track}${_resultContext(st)?' · '+_resultContext(st):''}`;
 
   // Domain breakdown
   const domEl=$('r-domains');domEl.innerHTML='';
   Object.entries(domainScores).forEach(([d,s])=>{
     if(!s.max)return;
     const pct=Math.round(s.pts/s.max*100);
-    const pass=pct>=70;
     domEl.innerHTML+=`
       <div class="db-row">
         <div class="db-row-header">
-          <span style="font-size:12px">${domLabel(d)}</span>
+          <span>${esc(domLabel(d))}</span>
           <span class="db-pct ${pct>=70?'pass':pct>=50?'amber':'fail'}">${pct}%</span>
         </div>
         <div class="db-bar-bg">
           <div class="db-bar-fill ${pct>=70?'pass':pct>=50?'amber':'fail'}" style="width:${pct}%"></div>
-          <div class="db-threshold-line" title="70% passing threshold"></div>
+          <div class="db-threshold-line" title="70% guide line"></div>
         </div>
-      </div>
-    `;
+      </div>`;
   });
-
-  // PBQ performance
-  const pbqEl=$('r-pbqs');
-  if(!pbqResults.length){
-    pbqEl.innerHTML='<div style="color:var(--text-muted);font-size:13px">No PBQs in this session.</div>';
-  } else {
-  pbqEl.innerHTML='';
-  pbqResults.forEach(({q,score})=>{
-    const chips=Array.from({length:5},(_,i)=>`<div class="pbq-score-chip ${i<Math.round(score*5)?'on':'off'}"></div>`).join('');
-    pbqEl.innerHTML+=`
-      <div class="pbq-result-row">
-        <span class="pbq-type-label">${esc(q.title||q.type)}</span>
-        <div class="pbq-score-chips">${chips}</div>
-        <span style="font-size:12px;font-weight:700;color:${score>=0.7?'var(--success)':'var(--danger)'}">${Math.round(score*100)}%</span>
-      </div>
-    `;
-  });
-  }
+  renderObjectiveReport();
+  _renderPbqCard(pbqResults);
 
     saveSessionResult(Math.round((S.questions.reduce((t,q)=>t+(computeScore(q)*(q.type?.startsWith('pbq')?2:1)),0)/S.questions.reduce((t,q)=>t+(q.type?.startsWith('pbq')?2:1),0))*100)||0, S.questions.reduce((t,q)=>t+(computeScore(q)*(q.type?.startsWith('pbq')?2:1)),0)/S.questions.reduce((t,q)=>t+(q.type?.startsWith('pbq')?2:1),0)>=0.7, S.mode);
   showScreen('results-screen');
@@ -6209,8 +6256,8 @@ function showStudySummary() {
   const skipped = S.questions.filter(q => !isAnswered(q.id)).length;
   const pct = totalQ ? Math.round(correct / totalQ * 100) : 0;
   const timeUsed = S.startTime ? Math.floor(((S.endTime || Date.now()) - S.startTime - (S.pausedMs || 0)) / 1000) : 0;
-  $('r-domains-h').textContent='Domain Performance';$('r-pbqs-h').textContent='Objectives to Revisit';
-  $('r-retake-lbl').textContent='New Session, Same Settings';
+  $('r-domains-h').textContent='Performance by domain';$('r-pbqs-h').textContent='Performance-based questions';
+  $('r-retake-lbl').textContent='New session, same settings';
   document.getElementById('results-screen').dataset.kind='study';
   setResultRing(pct,pct>=70,'correct',0.7*360,(S.sessionLabel||'Study session')+' · complete');
   const avgTime = totalQ ? Math.round(timeUsed / totalQ) : 0;
@@ -6221,28 +6268,19 @@ function showStudySummary() {
   scoreEl.className = `score-val ${pct >= 70 ? 'pass' : 'fail'}`;
 
   const pfEl = document.getElementById('r-pf');
-  pfEl.textContent = pct >= 70 ? '✓ READY' : '✗ REVIEW MORE';
+  pfEl.textContent = pct >= 70 ? 'On track' : 'Needs review';
   pfEl.className = `pass-fail-badge ${pct >= 70 ? 'pass' : 'fail'}`;
 
   document.getElementById('r-raw').textContent =
     `${correct}/${totalQ} correct · Avg ${avgTime}s/question`;
-  document.getElementById('r-headline').textContent = 'Study Session Complete';
+  document.getElementById('r-headline').textContent = 'Session complete';
   document.getElementById('r-sub').textContent =
     pct >= 70
-      ? 'Strong performance — consider running a full exam simulation.'
-      : 'Keep practicing — focus on weak objectives listed below.';
+      ? 'Strong result. A timed full form is the next real test.'
+      : 'Work through the objectives listed below, then retest.';
 
-  // Stats
-  const timeMins = Math.floor(timeUsed / 60), timeSecs = timeUsed % 60;
-  document.getElementById('r-stats').innerHTML = `
-    <div class="r-stat"><div class="r-stat-n green">${correct}</div><div class="r-stat-l">Correct</div></div>
-    <div class="r-stat"><div class="r-stat-n amber">${partial}</div><div class="r-stat-l">Partial</div></div>
-    <div class="r-stat"><div class="r-stat-n red">${totalQ - correct - partial - skipped}</div><div class="r-stat-l">Incorrect</div></div>
-    <div class="r-stat"><div class="r-stat-n">${skipped}</div><div class="r-stat-l">Skipped</div></div>
-    <div class="r-stat"><div class="r-stat-n">${avgTime}s</div><div class="r-stat-l">Avg/Question</div></div>
-    <div class="r-stat"><div class="r-stat-n amber">${S.flags.size}</div><div class="r-stat-l">Flagged</div></div>
-    <div class="r-stat"><div class="r-stat-n">${timeMins}:${String(timeSecs).padStart(2,'0')}</div><div class="r-stat-l">Total Time</div></div>
-  `;
+  const st=_resultStats();
+  if(_resultContext(st)) document.getElementById('r-sub').textContent += ' · '+_resultContext(st);
 
   // Domain breakdown
   const domEl = document.getElementById('r-domains');
@@ -6254,8 +6292,8 @@ function showStudySummary() {
     domEl.innerHTML += `
       <div class="db-row">
         <div class="db-row-header">
-          <span style="font-size:12px">${domLabel(d)}</span>
-          <span class="db-pct ${pass ? 'pass' : 'fail'}">${pctD}% (${s.correct}/${s.total})</span>
+          <span>${esc(domLabel(d))}</span>
+          <span class="db-pct ${pass ? 'pass' : 'fail'}">${pctD}% <small>${s.correct}/${s.total}</small></span>
         </div>
         <div class="db-bar-bg">
           <div class="db-bar-fill ${pass ? 'pass' : 'fail'}" style="width:${pctD}%"></div>
@@ -6265,23 +6303,8 @@ function showStudySummary() {
     `;
   });
 
-  // Weak objectives callout
-  const pbqEl = document.getElementById('r-pbqs');
-  if (weakObjs.length) {
-    pbqEl.innerHTML = `
-      ${weakObjs.map(([obj, s]) => `
-        <div class="pbq-result-row">
-          <span class="pbq-type-label">Objective ${obj} — ${domLabel(s.domain) || s.domain}</span>
-          <span style="font-size:12px;font-weight:700;color:var(--danger)">${Math.round(s.correct/s.total*100)}% (${s.correct}/${s.total})</span>
-        </div>
-      `).join('')}
-      <div style="font-size:12px;color:var(--text-muted);margin-top:10px">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="btn-primary" data-on-click="exitReviewMode();go('#/study');route()">Open study mode</button><span>Drill these objectives in Domain Focus.</span></div>
-      </div>
-    `;
-  } else {
-    pbqEl.innerHTML = `<div style="font-size:13px;color:var(--success)">✓ No weak objectives detected — solid across all covered topics.</div>`;
-  }
+  renderObjectiveReport();
+  _renderPbqCard(S.questions.filter(q=>String(q.type).startsWith('pbq')).map(q=>({q,score:computeScore(q)})));
 
   showScreen('results-screen');
 }
@@ -7079,7 +7102,8 @@ function setPrefBool(key,val){
   savePrefs();
   refreshSettingsUI();
 }
-function _qIndex(){const idx={};[...SEED_QUESTIONS,...PBQ_SEEDS,...SY801_MCQS,...SY801_PBQS].forEach(q=>idx[q.id]=q);return idx;}
+let _QIDX=null;
+function _qIndex(){if(_QIDX)return _QIDX;const idx={};[...SEED_QUESTIONS,...PBQ_SEEDS,...SY801_MCQS,...SY801_PBQS].forEach(q=>idx[q.id]=q);return (_QIDX=idx);}
 function refreshSettingsUI(){
   if($('screen-settings').classList.contains('active'))renderSettingsPage();
   if($('settings-layer').classList.contains('open'))$('settings-layer-root').innerHTML=settingsBoardMarkup('Mid-Exam','Exam is paused while Settings is open. Press Back to resume exactly where you left off.');
@@ -7448,6 +7472,63 @@ function weakestTwenty(){
   if(ids.length<15){[...SEED_QUESTIONS].sort(()=>Math.random()-0.5).forEach(q=>{if(ids.length<20&&!ids.includes(q.id))ids.push(q.id);});}
   return ids;
 }
+// ---------- LEARNING ENGINE: objective accuracy, weak-spot drills, spaced review ----------
+// Everything is derived from the attempt history, so it follows cloud sync for free.
+const DAY_MS=86400000;
+const SRS_STEPS=[1,3,7];            // days until the next review after a miss, then after each correct review
+function _attemptsAsc(){ return _loadJson(ATTEMPTS_KEY,[]).filter(a=>a&&Array.isArray(a.items)).sort((x,y)=>x.at-y.at); }
+function _is701(id){ const q=_qIndex()[id]; return !!q && q.exam!=='801' && String(id).indexOf('sy801-')!==0; }
+function srsState(now){
+  const st={};
+  _attemptsAsc().forEach(a=>a.items.forEach(it=>{
+    if(!_is701(it.id))return;
+    const cur=st[it.id];
+    if(!it.ok){ st[it.id]={box:0,due:a.at+SRS_STEPS[0]*DAY_MS,last:a.at}; return; }
+    if(cur&&a.at>=cur.due-12*3600000){ const box=cur.box+1;
+      if(box>=SRS_STEPS.length)delete st[it.id]; else st[it.id]={box,due:a.at+SRS_STEPS[box]*DAY_MS,last:a.at}; }
+  }));
+  return st;
+}
+function dueReviewIds(now){
+  now=now||Date.now(); const st=srsState(now);
+  return Object.keys(st).filter(id=>st[id].due<=now).sort((x,y)=>st[x].due-st[y].due);
+}
+function launchDueReview(){
+  const ids=dueReviewIds().slice(0,25);
+  if(!ids.length)return;
+  launchSession({mode:'study',count:ids.length,explain:true,label:'Spaced review',launchOpts:{mcq:false,pbq:false,explicitIds:ids}});
+}
+// Per-objective accuracy over the last N attempts (SY0-701 only).
+function objectiveStats(lastN){
+  const idx=_qIndex(), by={};
+  _attemptsAsc().slice(-(lastN||40)).forEach(a=>{ if(a.track==='801')return;
+    a.items.forEach(it=>{ const q=idx[it.id]; const o=it.obj||(q&&q.obj); if(!o||!OBJ701[o])return;
+      const r=by[o]||(by[o]={n:0,ok:0}); r.n++; if(it.ok)r.ok++; }); });
+  return by;
+}
+function weakObjectives(k){
+  const by=objectiveStats();
+  // smoothed accuracy so one lucky answer does not hide a weak objective
+  const rank=Object.keys(OBJ701).map(o=>{const r=by[o]||{n:0,ok:0};return {o,n:r.n,acc:r.n?r.ok/r.n:null,score:(r.ok+1)/(r.n+2)};})
+    .filter(x=>x.n>=2&&x.acc<0.8).sort((a,b)=>a.score-b.score||b.n-a.n);
+  return rank.slice(0,k||6);
+}
+function launchWeakSpot(){
+  let objs=(S.lastMissedObjs&&S.lastMissedObjs.length&&S.examTrack!=='801')?S.lastMissedObjs.slice(0,8):weakObjectives(6).map(x=>x.o);
+  if(!objs.length){ launchSession({mode:'study',count:20,timeLimit:1200,explain:true,label:'Mixed drill'}); return; }
+  const stats=_loadJson(STATS_KEY,{});
+  const pool=SEED_QUESTIONS.filter(q=>objs.includes(q.obj));
+  // missed-before first, then unseen, then the rest; spread evenly across the chosen objectives
+  const pri=q=>{const st=stats[q.id];return st?(st.last?2:0):1;};
+  const per={}; objs.forEach(o=>per[o]=shuffle(pool.filter(q=>q.obj===o)).sort((a,b)=>pri(a)-pri(b)));
+  const ids=[]; let round=0;
+  while(ids.length<25&&objs.some(o=>per[o].length>round)){ objs.forEach(o=>{ const q=per[o][round]; if(q&&ids.length<25)ids.push(q.id); }); round++; }
+  exitReviewModeIfAny();
+  launchSession({mode:'study',count:ids.length,timeLimit:ids.length*72,explain:true,label:'Weak-spot drill',
+    launchOpts:{mcq:false,pbq:false,explicitIds:shuffle(ids)}});
+}
+function exitReviewModeIfAny(){ if(S.reviewMode&&typeof exitReviewMode==='function')exitReviewMode(); }
+
 function renderStudy(){
   $('study-root').innerHTML=`
   <div class="tab-head"><div class="tab-eyebrow">Study</div><div class="tab-title">Study Modes</div>

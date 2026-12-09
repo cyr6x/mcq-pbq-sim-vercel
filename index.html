@@ -1835,6 +1835,23 @@ mark.hl{background:rgba(250,204,21,.28);color:inherit;border-radius:2px;padding:
 .hl-pop[hidden]{display:none}
 .hint-sub{color:var(--text-dim);font-size:10px;margin-left:4px}
 @media (max-width:520px){.brief-facts dd{font-size:15px}.seg-b{padding:7px 8px}}
+
+/* ---- score report: objectives ---- */
+.obj-report-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px 22px;margin-bottom:16px}
+.obj-report-card h3{font-size:14px;font-weight:600;margin:0 0 4px}
+.obj-note{font-size:12px;color:var(--text-dim);margin:0 0 12px}
+.obj-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--border)}
+.obj-list li{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--border)}
+.obj-n{font:600 12.5px var(--font-mono);color:var(--text)}
+.obj-t{font-size:13px;color:var(--text-muted);line-height:1.4}
+.obj-m{font:600 13px var(--font-mono);color:var(--danger)}
+.obj-m small{color:var(--text-dim);font-weight:400}
+.obj-none{font-size:13px;color:var(--success);margin:0}
+.obj-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.pbq-pct{font:600 12px var(--font-mono)}
+.pbq-pct.pass{color:var(--success)}.pbq-pct.fail{color:var(--danger)}
+.db-pct small{color:var(--text-dim);font-weight:400}
+.pbq-breakdown-card[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -2063,6 +2080,11 @@ mark.hl{background:rgba(250,204,21,.28);color:inherit;border-radius:2px;padding:
     <div class="domain-breakdown-card">
       <h3 id="r-domains-h">Domain Performance</h3>
       <div id="r-domains"></div>
+    </div>
+    <div class="obj-report-card">
+      <h3>Exam objectives to review</h3>
+      <p class="obj-note">Objectives where you lost marks, using CompTIA's numbering. The figure is items missed out of items seen.</p>
+      <div id="r-objs"></div>
     </div>
     <div class="pbq-breakdown-card">
       <h3 id="r-pbqs-h">PBQ Performance</h3>
