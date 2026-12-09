@@ -97,7 +97,7 @@ const ok = (c, m) => { if (c) { pass++; } else { fail++; console.log('  FAIL: ' 
   ok(await E(`document.getElementById('modal-end').classList.contains('open')`), 'end-exam modal opens');
   const unText = await E(`document.getElementById('m-unanswered').textContent`);
   ok(+unText === exp.un, `modal incomplete count ${unText} vs ${exp.un}`);
-  await p.click('#modal-end .btn-danger, #modal-end [onclick*="submitExam"]');
+  await p.click('#modal-end .btn-danger, #modal-end [data-on-click*="submitExam"]');
   await p.waitForTimeout(400);
   ok(await E(`document.getElementById('results-screen').classList.contains('active')`), 'results screen shows');
   await p.screenshot({ path: `${OUT}/${TAG}-results.png`, fullPage: true });

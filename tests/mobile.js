@@ -97,7 +97,7 @@ async function swipe(p, dx) {
     ok(!/\bCorrect\b|\bIncorrect\b/.test(await p.textContent('#exam-review-phase')), name + ': live grid still hides grading');
     // submit and post-exam review
     await W(`triggerEndExam()`); await p.waitForTimeout(150);
-    await p.tap('#modal-end [onclick*="submitExam"]'); await p.waitForTimeout(400);
+    await p.tap('#modal-end [data-on-click*="submitExam"]'); await p.waitForTimeout(400);
     ok(await W(`document.getElementById('results-screen').classList.contains('active')`), name + ': results shown');
     const rov = await p.evaluate(() => { const r = document.getElementById('results-screen'); return r.scrollWidth - r.clientWidth; });
     ok(rov <= 1, name + ': results fit the width');
