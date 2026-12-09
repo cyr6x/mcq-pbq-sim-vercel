@@ -52,7 +52,7 @@ const section = s => console.log('# ' + s);
   section('every PBQ: oracle = 1.0, blank = 0, renders live + review');
   const pbqRes = await W(`(()=>{
     const out=[];
-    const all=[...PBQ_SEEDS,...SY801_PBQS];
+    const all=[...PBQ_SEEDS];
     S.mode='exam';
     all.forEach(q0=>{
       const q=_shuffleQuestion(q0);
@@ -71,13 +71,13 @@ const section = s => console.log('# ' + s);
     S.questions=[];S.answers={};
     return {n:all.length,out};
   })()`);
-  ok(pbqRes.n === 74, 'PBQ count incl. 801 = 74, got ' + pbqRes.n);
+  ok(pbqRes.n === 70, 'PBQ count = 70, got ' + pbqRes.n);
   ok(!pbqRes.out.length, 'PBQ oracle/blank/render problems: ' + JSON.stringify(pbqRes.out.slice(0, 8)));
 
   section('every MCQ: render + review + oracle');
   const mcqRes = await W(`(()=>{
     const out=[];
-    [...SEED_QUESTIONS,...SY801_MCQS].forEach(q0=>{
+    [...SEED_QUESTIONS].forEach(q0=>{
       const q=_shuffleQuestion(q0);
       S.questions=[q];S.currentIdx=0;S.answers={};S.reviewMode=false;
       try{renderQ();}catch(e){out.push(q.id+':'+e.message);return;}
@@ -182,7 +182,18 @@ const section = s => console.log('# ' + s);
   ok(!ci.glued.length, 'no number word glued into IPs/ports: ' + ci.glued.join(','));
   ok(!ci.claims.length, 'not-applicable/invalid counts match scenario text: ' + ci.claims.join('; '));
   ok(!ci.lawHits.length, 'no out-of-scope laws/programmes in exam PBQs: ' + ci.lawHits.join(','));
-  ok(ci.oos === 'pbq040,pbq058,pbq066', 'out-of-scope set: ' + ci.oos);
+  ok(ci.oos === '' && await W(`PBQ_SEEDS.filter(q=>q.outOfScope).length`) === 0, 'no out-of-scope PBQs remain (all rewritten to SY0-701 objectives): ' + ci.oos);
+  const tags = await W(`(()=>{const bad=[];PBQ_SEEDS.forEach(q=>{
+      if(!OBJ701[q.obj])bad.push(q.id+':obj '+q.obj);
+      if(q.domain!==q.obj[0]+'.0')bad.push(q.id+':domain '+q.domain);
+      if(q.reference&&q.reference.indexOf('Objective '+q.obj+' - '+OBJ701[q.obj])!==0)bad.push(q.id+':ref '+q.reference);});
+    const words=/\\b(fileless|data at disposal|SOC 2|community cloud|NetworkPolicy|kubectl|securityContext|NIST SP 800-61|EV certificate|OV certificate|ITIL|reperformance)\\b/i;
+    const hits=PBQ_SEEDS.filter(q=>words.test(JSON.stringify(q))).map(q=>q.id+':'+JSON.stringify(q).match(words)[0]);
+    const seqGaps=PBQ_SEEDS.filter(q=>q.type==='pbq-sequence'&&q._trimmedFrom).map(q=>q.id);
+    return {bad,hits,seqGaps};})()`);
+  ok(!tags.bad.length, 'every PBQ is tagged with a real SY0-701 objective matching its domain and reference: ' + tags.bad.join('; '));
+  ok(!tags.hits.length, 'no SY0-601/801-only or beyond-depth terms in PBQs: ' + tags.hits.join(', '));
+  ok(!tags.seqGaps.length, 'ordering PBQs are curated, not trimmed (no missing process steps): ' + tags.seqGaps.join(','));
   ok(ci.clearMcq.length <= 5, 'phrase-answer MCQs where the key is 1.5x longer than every distractor: ' + ci.clearMcq.join(','));
   ok(ci.clearPbq <= 3, 'PBQ decisions where the key is 1.5x longer: ' + ci.clearPbq);
 
@@ -243,15 +254,9 @@ const section = s => console.log('# ' + s);
     });S.questions=[];S.endTime=null;return out;})()`);
   dx.forEach(x => ok(x.n === 30 && x.pb === 3 && x.wrongDom === 0 && x.overlap === 0 && x.t === 1800 && !x.ex, 'domain exam ' + JSON.stringify(x)));
 
-  section('SY0-801 preview');
-  const s8 = await W(`(()=>{const out=[];for(let v=1;v<=3;v++){
-    _doLaunch({mode:'exam',track:'801',variant:v,label:'SY0-801 Preview'});
-    const n=S.questions.length,ids=new Set(S.questions.map(q=>q.id)).size,pb=S.questions.filter(q=>q.type.startsWith('pbq')).length;
-    const chip=document.getElementById('x-mode-chip').textContent,track=document.getElementById('exam-screen').dataset.track;
-    S.questions.forEach(q=>S.answers[q.id]=__oracle(q));submitExam();
-    out.push({n,ids,pb,chip,track,score:+document.getElementById('r-score').textContent,sub:document.getElementById('r-sub').textContent});
-    exitReviewMode();restartExam();}return out;})()`);
-  s8.forEach((x, i) => ok(x.n === 90 && x.ids === 90 && x.pb === 6 && x.track === '801' && /801/.test(x.chip) && x.score === 900 && /SY0-801/.test(x.sub), `801 v${i + 1} ${JSON.stringify(x)}`));
+  section('SY0-801 removed');
+  const g801 = await W(`({sy801:typeof SY801_MCQS, launch:typeof launchSY801, route:!!ROUTES['#/sy801'], nav:!!document.querySelector('[data-route="#/sy801"]'), title:document.title})`);
+  ok(g801.sy801 === 'undefined' && g801.launch === 'undefined' && !g801.route && !g801.nav && !/801/.test(g801.title), 'no SY0-801 module ' + JSON.stringify(g801));
 
   section('study mode');
   const st = await W(`(()=>{_doLaunch({mode:'study',count:20,explain:true});
@@ -334,7 +339,7 @@ const section = s => console.log('# ' + s);
   section('routes: no errors and no horizontal overflow (desktop + phone)');
   for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await p.setViewportSize(vp);
-    for (const h of ['#/', '#/exam', '#/study', '#/lab', '#/sy801', '#/review', '#/analytics', '#/settings']) {
+    for (const h of ['#/', '#/exam', '#/study', '#/lab', '#/review', '#/analytics', '#/settings']) {
       await W(`location.hash=${JSON.stringify(h)}`); await p.waitForTimeout(150);
       const ov = await p.evaluate(() => { const a = document.querySelector('.screen.active'); return a.scrollWidth - a.clientWidth; });
       ok(ov <= 1, `${h} @${vp.width}: horizontal overflow ${ov}px`);

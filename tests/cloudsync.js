@@ -101,9 +101,56 @@ const waitIdle = d => d.p.waitForFunction(() => !window.eval('_cloud.busy') && w
   const evil = await A.W(`_loadJson(ATTEMPTS_KEY,[]).find(a=>a.key==='evil-1')`);
   ok(evil && evil.variant === 99 && evil.correct === 2 && evil.items.length === 1 && evil.items[0].ok === false && evil.items[0].d === null && evil.items[0].type === 'mcq-single',
      'hostile server row is sanitised (bad ids dropped, values clamped): ' + JSON.stringify(evil && {v:evil.variant,c:evil.correct,items:evil.items}));
-  await A.W(`(()=>{const a=_loadJson(ATTEMPTS_KEY,[]).filter(x=>x.key!=='evil-1');_saveJson(ATTEMPTS_KEY,a);return a.length})()`);
+  await A.W(`deleteAttempts(['evil-1']);_commitUndo()`); await A.p.waitForTimeout(300); await waitIdle(A);
+  if (PSQL) ok(dbCount() === start + 3, 'hostile row deleted from Supabase via sim_delete');
 
-  // --- different sync key sees nothing
+  // --- deleting an attempt reaches Supabase and the other device
+  await A.W(`location.hash='#/analytics'`); await A.p.waitForTimeout(300);
+  // the oldest attempt, which B also holds
+  const firstKey = await A.W(`[...document.querySelectorAll('#hist-panel .review-row')].pop().dataset.key`);
+  await A.p.locator('#hist-panel .hist-del').last().click(); await A.p.waitForTimeout(200);
+  ok(await A.W(`_loadJson(ATTEMPTS_KEY,[]).length`) === 2 && await A.p.isVisible('#toast'), 'A deletes one attempt from History; undo toast shown');
+  if (PSQL) ok(dbCount() === start + 3, 'nothing is deleted server-side during the undo window');
+  await A.W(`_commitUndo()`); await A.p.waitForTimeout(300); await waitIdle(A);
+  if (PSQL) ok(dbCount() === start + 2, 'after the undo window the row is deleted in Supabase');
+  ok(await A.W(`_tombs()['${firstKey}']`) === 1, 'tombstone marked as confirmed by the server');
+  ok(await B.W(`_loadJson(ATTEMPTS_KEY,[]).some(a=>a.key==='${firstKey}')`), 'B still holds the deleted attempt before syncing');
+  await B.W(`cloudSyncNow()`); await waitIdle(B);
+  ok(!(await B.W(`_loadJson(ATTEMPTS_KEY,[]).some(a=>a.key==='${firstKey}')`)), 'B drops the attempt deleted on A');
+  if (PSQL) ok(dbCount() === start + 2, 'B\'s stale copy was not uploaded again');
+  ok(await B.W(`_loadJson(ATTEMPTS_KEY,[]).length`) === 2, 'B now matches A (2 attempts)');
+
+  // --- undo inside the window: nothing leaves the device
+  const k2 = await A.W(`_loadJson(ATTEMPTS_KEY,[])[0].key`);
+  await A.W(`deleteAttempts(['${k2}'])`); await A.p.click('#toast .toast-act'); await A.p.waitForTimeout(300);
+  ok(await A.W(`_loadJson(ATTEMPTS_KEY,[]).length`) === 2 && !(await A.W(`'${k2}' in _tombs()`)), 'undo restores the attempt and clears its tombstone');
+  await A.W(`cloudSyncNow()`); await waitIdle(A);
+  if (PSQL) ok(dbCount() === start + 2, 'undone delete never reached Supabase');
+
+  // --- older schema without sim_delete: delete stays local, nothing comes back, flushed once updated
+  const legacy = route => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST202', message: 'Could not find the function' }) });
+  await A.p.route('**/rest/v1/rpc/sim_delete', legacy); await A.p.route('**/rest/v1/rpc/sim_deleted_keys', legacy);
+  await A.W(`deleteAttempts(['${k2}']);_commitUndo()`); await A.p.waitForTimeout(300); await waitIdle(A);
+  ok(await A.W(`_cloud.status`) === 'online' && /schema\.sql/.test(await A.W(`_cloud.message`)), 'old schema: sync still succeeds and says to re-run schema.sql');
+  ok(await A.W(`_loadJson(ATTEMPTS_KEY,[]).length`) === 1, 'old schema: the deleted attempt is not pulled back');
+  if (PSQL) ok(dbCount() === start + 2, 'old schema: server row untouched');
+  await A.p.unroute('**/rest/v1/rpc/sim_delete'); await A.p.unroute('**/rest/v1/rpc/sim_deleted_keys');
+  await A.W(`cloudSyncNow()`); await waitIdle(A);
+  if (PSQL) ok(dbCount() === start + 1, 'pending delete flushed once the functions exist');
+
+  // --- erase all with sync on clears the cloud copy too (fresh profile E)
+  const E = await device(b, 'E');
+  r = await connect(E, URL_, KEY);
+  await takeDrill(E); await E.p.waitForTimeout(400); await waitIdle(E);
+  await takeDrill(E); await E.p.waitForTimeout(400); await waitIdle(E);
+  const before = dbCount();
+  await E.W(`location.hash='#/settings'`); await E.p.waitForTimeout(200);
+  await E.p.click('button:has-text("Erase all")'); await E.p.waitForTimeout(400); await waitIdle(E);
+  ok(await E.W(`_loadJson(ATTEMPTS_KEY,[]).length`) === 0, 'erase all clears local history');
+  if (PSQL) ok(dbCount() === before - 2, 'erase all also removes the rows in Supabase');
+  await E.W(`cloudSyncNow()`); await waitIdle(E);
+  ok(await E.W(`_loadJson(ATTEMPTS_KEY,[]).length`) === 0, 'nothing returns on the next sync');
+
   const C = await device(b, 'C');
   const fakeJwt = 'eyJhbGciOiJIUzI1NiJ9.' + Buffer.from(JSON.stringify({role:'service_role'})).toString('base64').replace(/=+$/,'') + '.sig';
   r = await connect(C, URL_, fakeJwt);
@@ -114,10 +161,10 @@ const waitIdle = d => d.p.waitForFunction(() => !window.eval('_cloud.busy') && w
   // --- turn off keeps data; delete cloud copy removes server rows only
   await A.W(`location.hash='#/settings'`); await A.p.waitForTimeout(200);
   await A.p.click('button:has-text("Delete cloud copy")'); await A.p.waitForTimeout(600);
-  ok(!(await A.W(`cloudCfg()`)) && await A.W(`_loadJson(ATTEMPTS_KEY,[]).length`) === 3, 'delete cloud copy: sync off, local history kept');
+  ok(!(await A.W(`cloudCfg()`)) && await A.W(`_loadJson(ATTEMPTS_KEY,[]).length`) === 1, 'delete cloud copy: sync off, local history kept');
   if (PSQL) ok(dbCount() === start, 'server rows for that key deleted');
 
-  for (const d of [A, B, C]) ok(d.errs.length === 0, d.name + ' page errors: ' + d.errs.join(' | '));
+  for (const d of [A, B, C, E]) ok(d.errs.length === 0, d.name + ' page errors: ' + d.errs.join(' | '));
   console.log(`cloudsync: ${pass} passed, ${fail} failed`);
   await b.close();
   process.exit(fail ? 1 : 0);

@@ -19,7 +19,7 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c)pass++;else{fail++;console.log('  FAIL:'
   ok(await p.evaluate(()=>typeof S==='object'&&SEED_QUESTIONS.length>400),'app script loaded under CSP');
   const inline=()=>p.evaluate(()=>{const bad=[];document.querySelectorAll('*').forEach(el=>{for(const a of el.attributes)if(/^on[a-z]+$/.test(a.name))bad.push(el.tagName+'['+a.name+']');});return bad;});
   const parseAll=()=>p.evaluate(()=>{const bad=[];document.querySelectorAll('*').forEach(el=>{for(const a of el.attributes)if(a.name.startsWith('data-on-'))try{_parseActions(a.value);}catch(e){bad.push(a.value.slice(0,60)+' -> '+e.message.slice(0,80));}});return bad;});
-  for(const h of ['#/','#/exam','#/study','#/lab','#/review','#/analytics','#/settings','#/ref','#/sy801']){
+  for(const h of ['#/','#/exam','#/study','#/lab','#/review','#/analytics','#/settings','#/ref']){
     await p.evaluate(x=>{location.hash=x;},h);await p.waitForTimeout(250);
     const bad=await inline();ok(!bad.length,h+' has no inline handlers: '+bad.slice(0,5));
     const unp=await parseAll();ok(!unp.length,h+' every data-on action parses and is allowed: '+unp.slice(0,3).join(' | '));

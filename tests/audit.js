@@ -22,7 +22,6 @@ const flag = (area, msg) => findings.push(area + ': ' + msg);
     const run=(label,cfg)=>{_resetForLaunch(cfg);buildExamQuestions();_balanceKeys(S.questions);res.push({label,...share(S.questions)});};
     EXAM_VARIANTS.forEach(v=>run(v.label,{mode:'exam',variant:v.id,label:v.label}));
     ['1.0','2.0','3.0','4.0','5.0'].forEach(d=>[1,2,3].forEach(k=>run('Domain '+d+' exam '+k,{mode:'exam',timeLimit:1800,label:'D',launchOpts:{explicitIds:domainExamIds(d,k)}})));
-    [1,2,3].forEach(v=>run('SY0-801 v'+v,{mode:'exam',track:'801',variant:v}));
     [10,20,45,65].forEach(n=>run('Drill '+n,{mode:'study',count:n}));
     S.questions=[];return res;})()`);
   paths.forEach(r => { if (r.n >= 12 && r.max / r.n > 0.36) flag('pattern', `${r.label}: ${r.max}/${r.n} keys are "${r.top}"`); });
@@ -32,7 +31,7 @@ const flag = (area, msg) => findings.push(area + ': ' + msg);
   runs.forEach(r => { if (r.max >= 4) flag('pattern', `${r.v}: ${r.max} identical keys in a row`); });
 
   // ---------- 2. MCQ logic across the whole bank ----------
-  const mcq = await W(`(()=>{const out=[];const all=[...SEED_QUESTIONS,...SY801_MCQS];
+  const mcq = await W(`(()=>{const out=[];const all=[...SEED_QUESTIONS];
     const words=t=>String(t).toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(' ').filter(w=>w.length>3);
     const stems=new Map();
     all.forEach(q=>{
@@ -52,7 +51,7 @@ const flag = (area, msg) => findings.push(area + ': ' + msg);
   mcq.forEach(m => flag('mcq', m));
 
   // ---------- 3. PBQ key integrity (the right answer must be selectable and the evidence must support it) ----------
-  const pbq = await W(`(()=>{const out=[];[...PBQ_SEEDS,...SY801_PBQS].forEach(q=>{const id=q.id;const t=q.type;
+  const pbq = await W(`(()=>{const out=[];[...PBQ_SEEDS].forEach(q=>{const id=q.id;const t=q.type;
     const has=(arr,v)=>(arr||[]).some(x=>(typeof x==='string'?x:(x.text||x.label||x.id))===v);
     if(t==='pbq-log'){
       if(!has(q.attackTypes,q.correctAttack))out.push(id+': key attack not in the dropdown');
