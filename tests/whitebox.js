@@ -42,10 +42,10 @@ const section = s => console.log('# ' + s);
     PBQ_SEEDS.forEach(q=>{if(pids.has(q.id)||ids.has(q.id))pdup.push(q.id);pids.add(q.id);});
     return {n:SEED_QUESTIONS.length,p:PBQ_SEEDS.length,dup,bad,perDom,dupStem,pdup};
   })()`);
-  ok(bank.n === 450, 'MCQ bank 450, got ' + bank.n);
+  ok(bank.n === 480, 'MCQ bank 480 (450 + 30 exhibit), got ' + bank.n);
   ok(bank.p === 70, 'PBQ bank 70, got ' + bank.p);
   ok(!bank.dup.length && !bank.pdup.length, 'unique ids ' + bank.dup.concat(bank.pdup));
-  ok(Object.values(bank.perDom).every(n => n === 90), '90 per domain ' + JSON.stringify(bank.perDom));
+  ok(['1.0:92','2.0:96','3.0:95','4.0:104','5.0:93'].every(x => bank.perDom[x.split(':')[0]] === +x.split(':')[1]), 'per-domain counts (90 + exhibits) ' + JSON.stringify(bank.perDom));
   ok(!bank.bad.length, 'MCQ shape issues: ' + bank.bad.slice(0, 20).join(', ') + (bank.bad.length > 20 ? ` (+${bank.bad.length - 20})` : ''));
   ok(!bank.dupStem.length, 'duplicate stems: ' + bank.dupStem.join(', '));
 
@@ -140,7 +140,7 @@ const section = s => console.log('# ' + s);
     const oosInDomain=['1.0','2.0','3.0','4.0','5.0'].flatMap(d=>[1,2,3].flatMap(k=>domainExamIds(d,k))).filter(id=>PBQ_OUT_OF_SCOPE[id]);
     const wc=s=>String(s).split('**').filter((_,i)=>i%2===0).join(' ').trim().split(' ').filter(Boolean).length;
     const stems=SEED_QUESTIONS.map(q=>wc(q.stem)).sort((a,b)=>a-b);
-    const shortStems=SEED_QUESTIONS.filter(q=>wc(q.stem)<12).map(q=>q.id);
+    const shortStems=SEED_QUESTIONS.filter(q=>!q.evidence&&wc(q.stem)<12).map(q=>q.id);
     const joke=SEED_QUESTIONS.filter(q=>q.options.some(o=>/cafeteria|lunch|menu|cable management|office supply|parking|gut feeling|holiday|power distribution|marketing materials/i.test(o.text))).map(q=>q.id);
     const countWords=PBQ_SEEDS.filter(q=>q._trimmedFrom&&new RegExp('(^|[^a-z])'+_NUMW[q._trimmedFrom]+'([^a-z]|$)','i').test(q.scenario||'')).map(q=>q.id);
     return {over,under,oosInForms,oosInDomain,median:stems[stems.length>>1],shortStems,joke,countWords};})()`);
@@ -151,6 +151,18 @@ const section = s => console.log('# ' + s);
   ok(!real.shortStems.length, 'no MCQ stem under 12 words: ' + real.shortStems.join(','));
   ok(!real.joke.length, 'no throwaway distractors: ' + real.joke.join(','));
   ok(!real.countWords.length, 'PBQ scenario counts match trimmed items: ' + real.countWords.join(','));
+
+  section('exhibit MCQs');
+  const exh = await W(`(()=>{const bad=[];let n=0;
+    SEED_QUESTIONS.filter(q=>q.evidence).forEach(q=>{n++;const c=document.createElement('div');renderEvidence(q,c);
+      const b=c.querySelector('.pbq-evidence-b');if(!b||b.textContent.trim().length<40)bad.push(q.id);
+      if(q.options.filter(o=>o.correct).length!==1)bad.push(q.id+':key');});
+    const used=new Set(mcqForms().flat().map(q=>q.id));
+    const inForms=SEED_QUESTIONS.filter(q=>q.evidence&&used.has(q.id)).length;
+    return {n,bad,inForms};})()`);
+  ok(exh.n >= 30, 'at least 30 exhibit MCQs, got ' + exh.n);
+  ok(!exh.bad.length, 'every exhibit renders and has one key: ' + exh.bad.join(','));
+  ok(exh.inForms >= 20, 'exhibits appear in the full forms (' + exh.inForms + ')');
 
   section('content integrity: scenario text, scope, answer-length giveaways');
   const ci = await W(`(()=>{
