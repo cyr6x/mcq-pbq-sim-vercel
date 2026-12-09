@@ -28,7 +28,8 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c)pass++;else{fail++;console.log('  FAIL:'
   await p.evaluate(()=>{location.hash='#/ref';});await p.waitForTimeout(250);
   const flip=await p.$('[data-on-click*="refFlip"]'); if(flip){await flip.click();}
   await p.evaluate(()=>{location.hash='#/exam';});await p.waitForTimeout(300);
-  await p.click('.set-card >> nth=-1');await p.waitForTimeout(600);
+  await p.click('.set-card >> nth=-1');await p.waitForTimeout(400);
+  if(await p.isVisible('#modal-brief.open')){await p.click('#brief-start');await p.waitForTimeout(400);}
   await p.evaluate(()=>{const m=document.getElementById('modal-resume');if(m&&m.classList.contains('open'))closeModal('modal-resume');});
   ok(await p.evaluate(()=>S.questions.length>0),'set card launches a session through the dispatcher');
   for(let i=0;i<4;i++){
@@ -41,6 +42,14 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c)pass++;else{fail++;console.log('  FAIL:'
   // dispatcher rejects names outside the allow-list
   ok(await p.evaluate(()=>{try{_parseActions('alert(1)');return false;}catch(e){return /not allowed/.test(e.message);}}),'dispatcher refuses functions outside the allow-list');
   ok(await p.evaluate(()=>{try{_parseActions("go('#/').constructor");return false;}catch(e){return true;}}),'dispatcher refuses property access on results');
+  // keyboard shortcuts overlay and navigator filter work under CSP
+  await p.keyboard.press('?');await p.waitForTimeout(150);
+  ok(await p.isVisible('#modal-keys.open'),'? opens the shortcut list');
+  await p.click('#modal-keys .modal-btn-cancel');
+  await p.evaluate(()=>toggleDrawer());await p.waitForTimeout(200);
+  await p.click('.nav-filter [data-f="open"]');await p.waitForTimeout(150);
+  const dim=await p.evaluate(()=>({d:document.querySelectorAll('.q-chip.dimmed').length,a:S.questions.filter(q=>isAnswered(q.id)).length}));
+  ok(dim.a>0&&dim.d===dim.a,'Unanswered filter dims exactly the answered questions '+JSON.stringify(dim));
   const csp=await p.evaluate(()=>window.__csp);
   ok(!csp.length,'no CSP violations: '+csp.slice(0,5).join(' | '));
   ok(!errors.length,'no console errors: '+errors.slice(0,5).join(' | '));

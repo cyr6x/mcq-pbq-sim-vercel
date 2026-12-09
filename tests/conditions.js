@@ -22,6 +22,12 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c)pass++;else{fail++;console.log('  FAIL:'
   ok(await W(`S.timeRemaining`)>=4490&&await W(`S.timeRemaining`)<=4500,'pressure exam starts at 75:00 ('+await W(`S.timeRemaining`)+')');
   ok(await W(`S.timing`)==='pressure'&&await W(`S.questions.length`)===90,'90-question form launched with pressure timing');
   ok(await W(`PREFS.timing`)==='pressure','timing choice remembered');
+  // exhibit questions show their evidence while answering
+  const exIdx=await W(`S.questions.findIndex(q=>q.evidence&&q.type==='mcq-single')`);
+  if(exIdx>=0){ await W(`goTo(${exIdx})`);await p.waitForTimeout(200);
+    ok(await p.$$eval('#content-area .q-card .pbq-evidence',e=>e.length)===1,'exhibit rendered once with the question');
+    ok(await p.$eval('#content-area .q-card',c=>{const st=c.querySelector('.q-stem'),ev=c.querySelector('.pbq-evidence'),op=c.querySelector('.options-list');return !!(st.compareDocumentPosition(ev)&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(ev.compareDocumentPosition(op)&Node.DOCUMENT_POSITION_FOLLOWING);}),'exhibit sits between the stem and the options');
+  } else ok(false,'form B should contain an exhibit question');
   // move to first MCQ
   await W(`goTo(S.questions.findIndex(q=>q.type==='mcq-single'))`);await p.waitForTimeout(200);
   const qid=await W(`S.questions[S.currentIdx].id`);

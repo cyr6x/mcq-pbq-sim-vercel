@@ -11,7 +11,7 @@ const ACTIONS=new Set(('applyExamLayout backToDashboardFromReview backToReviewGr
  'refToggleMode renderExamReview resumeAttemptNow resumeFromModal retakeExam retestIds revealField reviewNext reviewOrGrid '+
  'reviewPrev route setExamLayout setPref setPrefBool setTheme showReview showScreen startPendingLaunch submitExam '+
  'toggleDrawer toggleExamMeta toggleFlag toggleFullscreen togglePause triggerEndExam updateACL updateLogAns '+
- 'updateVulnRemediation weakestTwenty launchWeakSpot launchDueReview setBriefTiming startBriefed cancelBrief clearHighlights').split(' '));
+ 'updateVulnRemediation weakestTwenty launchWeakSpot launchDueReview setExamDate skipToMain setNavFilter openKeys continueStudy setBriefTiming startBriefed cancelBrief clearHighlights').split(' '));
 const _ACT_CACHE=new Map();
 function _parseActions(src){
   if(_ACT_CACHE.has(src)) return _ACT_CACHE.get(src);
@@ -76,6 +76,16 @@ function runActions(src,el,ev){ _parseActions(src).forEach(n=>_evalAct(n,el,ev))
   });
 })();
 function go(hash){ location.hash=hash; }
+function skipToMain(){
+  const scr=document.querySelector('.screen.active'); if(!scr)return;
+  const t=scr.querySelector('h1,[tabindex="-1"]')||scr.querySelector('#content-area .q-stem');
+  if(t){ if(!t.hasAttribute('tabindex'))t.setAttribute('tabindex','-1'); t.focus(); }
+}
+// Screen-reader time announcements: every 5 minutes, then every minute in the last 5.
+function _announceTime(t){
+  if(!(t>0)||t%60!==0)return; const m=t/60;
+  if(m%5===0||m<=5){ const el=document.getElementById('timer-sr'); if(el)el.textContent=`${m} minute${m===1?'':'s'} remaining`; }
+}
 function navMenu(op){ const n=document.getElementById('app-nav'); if(n) n.classList[op==='open'?'add':op==='close'?'remove':'toggle']('open'); }
 function refFlipKey(ev){ if(ev.key===' '||ev.key==='Enter'){ ev.preventDefault(); refFlip(); } }
 function revealField(el){ el.type='text'; el.select(); }
@@ -3698,7 +3708,7 @@ function renderSY801(){
   <div class="exp-wrap">
     <div class="tab-head">
       <div class="tab-eyebrow">Experimental · ${SY801_META.code} ${SY801_META.version}</div>
-      <div class="tab-title">SY0-801 Preview</div>
+      <h1 class="tab-title" tabindex="-1">SY0-801 Preview</h1>
       <div class="tab-sub">Mapped to CompTIA's published V8 exam objectives (document ${SY801_META.objectives}). ${SY801_MCQS.length} MCQs and ${SY801_PBQS.length} PBQs written for this page, plus V7 items carried forward with renumbered objectives.</div>
     </div>
 
@@ -3850,6 +3860,7 @@ function startTimer() {
   S.timerHandle = setInterval(() => {
     S.timeRemaining--;
     updateTimer();
+    _announceTime(S.timeRemaining);
     if (S.timeRemaining===60 && !S.timeWarnShown) { S.timeWarnShown=true; openModal('modal-time-warn'); }
     if (S.timeRemaining<=0) { clearInterval(S.timerHandle); submitExam(); }
   }, 1000);
@@ -3897,6 +3908,14 @@ function buildNavigator() {
   updateNavigator();
 }
 
+let _navFilter='all';
+function setNavFilter(f){
+  _navFilter=['all','open','flag','pbq'].includes(f)?f:'all';
+  document.querySelectorAll('.nav-filter .nf').forEach(b=>{const on=b.dataset.f===_navFilter;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});
+  updateNavigator();
+}
+function openKeys(){ openModal('modal-keys'); }
+function continueStudy(){ if(S.currentIdx<S.questions.length-1)nextClick(); else triggerEndExam(); }
 function updateNavigator() {
   const total = S.questions.length;
   const answered = S.questions.filter(q=>isAnswered(q.id)).length;
@@ -3911,6 +3930,11 @@ function updateNavigator() {
     else if (isAnswered(q.id)) chip.classList.add('answered');
     else if (S.flags.has(q.id)) chip.classList.add('flagged');
     if (S.timeRemaining>0 && S.timeRemaining<=300 && !S.reviewMode && !isAnswered(q.id) && i!==S.currentIdx) chip.classList.add('danger-unanswered');
+    const isP=!!(q._isPBQ||String(q.type||'').startsWith('pbq'));
+    const match=_navFilter==='all'||(_navFilter==='open'&&!isAnswered(q.id))||(_navFilter==='flag'&&S.flags.has(q.id))||(_navFilter==='pbq'&&isP);
+    chip.classList.toggle('dimmed',!match);
+    chip.setAttribute('aria-label',`Question ${i+1}${isP?', PBQ':''}${isAnswered(q.id)?', answered':', unanswered'}${S.flags.has(q.id)?', flagged':''}`);
+    if(i===S.currentIdx)chip.setAttribute('aria-current','true'); else chip.removeAttribute('aria-current');
   });
 
   $('sb-answered').textContent = `${answered}/${total}`;
@@ -4013,6 +4037,9 @@ function renderQ() {
       meta.appendChild(oos);
     }
   }
+  // attribute hooks so the meta row can be hidden without :has()
+  if (![...meta.children].some(t=>!t.classList.contains('domain')&&!t.classList.contains('obj'))) meta.dataset.plain='1';
+  if (meta.querySelector('.q-meta-tag.pbq')) meta.dataset.pbq='1';
   card.appendChild(meta);
 
   // Stem
@@ -4021,6 +4048,7 @@ function renderQ() {
   stem.innerHTML = fmt(q.stem||'');
   if (!S.reviewMode) _applyHighlights(q, stem);
   card.appendChild(stem);
+  if (q.evidence && !isPBQ) renderEvidence(q, card);
 
   // Answer interface
   const ans = S.answers[q.id];
@@ -4040,6 +4068,7 @@ function renderQ() {
   }
 
   if (!S.reviewMode && (q.type==='mcq-single'||q.type==='mcq-multi')) _addStrikeButtons(q, card);
+  if (!S.reviewMode && S.mode==='study' && S.showExplanations && q.options && isAnswered(q.id)) _markStudyFeedback(q, card);
 
   if (S.reviewMode) {
     renderReviewChrome(q, card, isPBQ);
@@ -4068,6 +4097,10 @@ function renderQ() {
 
     if (S.mode==='study' && S.showExplanations && isAnswered(q.id)) {
       renderExplanation(q, card);
+      const go=document.createElement('div'); go.className='continue-row';
+      const last=S.currentIdx>=S.questions.length-1;
+      go.innerHTML=`<button type="button" class="btn-solid" id="continue-btn" data-on-click="continueStudy()">${last?'Finish session':'Continue'}</button><span class="continue-hint">or press <kbd>Enter</kbd></span>`;
+      card.appendChild(go);
     }
   }
 
@@ -4075,8 +4108,29 @@ function renderQ() {
   area.scrollTop = S._scrollTop ? 0 : _keepScroll;
   S._scrollTop = false;
   updateNavigator();
+  _focusNewQuestion(stem);
+}
+function _focusNewQuestion(stem){
+  const key=S.questions.length+':'+S.currentIdx+':'+(S.startTime||0);
+  if(S._focusKey===key)return; S._focusKey=key;
+  stem.setAttribute('tabindex','-1');
+  stem.setAttribute('aria-label',`Question ${S.currentIdx+1} of ${S.questions.length}. ${stem.textContent.slice(0,400)}`);
+  const ae=document.activeElement;
+  if(ae&&['INPUT','SELECT','TEXTAREA'].includes(ae.tagName))return;
+  try{stem.focus({preventScroll:true});}catch(e){}
 }
 
+function _markStudyFeedback(q, card){
+  const ans=S.answers[q.id]; const picked=Array.isArray(ans)?ans:[ans];
+  card.querySelectorAll('.opt-row').forEach(row=>{
+    const o=q.options.find(x=>x.id===row.dataset.opt); if(!o)return;
+    const sel=picked.includes(o.id);
+    row.classList.remove('selected');
+    if(sel&&o.correct)row.classList.add('correct');
+    else if(sel)row.classList.add('incorrect');
+    else if(o.correct)row.classList.add('correct-missed');
+  });
+}
 // ---- strike-out --------------------------------------------------------
 const _STRIKE_SVG='<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M11 4.6C10.4 3.6 9.3 3 8 3 6.3 3 5 3.9 5 5.2c0 1 .7 1.6 2 2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M5 11.4c.6 1 1.7 1.6 3 1.6 1.7 0 3-.9 3-2.2 0-.5-.2-.9-.5-1.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M2.5 8.5h11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
 function isStruck(qid,oid){ return !!(S.struck&&S.struck[qid]&&S.struck[qid].includes(oid)); }
@@ -4233,8 +4287,6 @@ function renderReviewChrome(q, card, isPBQ){
     exp.appendChild(ww);
   }
   card.appendChild(exp);
-
-  if(q.evidence && !isPBQ) renderEvidence(q, card);
 
   const foot=document.createElement('div');
   foot.className='xfoot';
@@ -5905,6 +5957,7 @@ document.addEventListener('keydown',e=>{
   }
   if(examSheetOpen()){ if(e.key==='Escape'){e.preventDefault();closeExamSheet();} return; }
   if((e.key==='m'||e.key==='M')&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!['INPUT','TEXTAREA','SELECT'].includes((e.target&&e.target.tagName)||'')){e.preventDefault();openExamSheet();return;}
+  if(e.key==='?'&&!['INPUT','TEXTAREA','SELECT'].includes((e.target&&e.target.tagName)||'')){e.preventDefault();openKeys();return;}
   if(document.querySelector('.modal-overlay.open')){
     if(e.key==='Escape') document.querySelectorAll('.modal-overlay.open').forEach(m=>m.classList.remove('open'));
     return;
@@ -5937,6 +5990,7 @@ document.addEventListener('keydown',e=>{
     if(typing)return;
     if(e.key==='ArrowRight'){e.preventDefault();nextClick();return;}
     if(e.key==='ArrowLeft'){e.preventDefault();prevClick();return;}
+    if(e.key==='Enter'&&document.getElementById('continue-btn')&&!(e.target&&e.target.closest&&e.target.closest('.opt-row,button'))){e.preventDefault();continueStudy();return;}
     if(e.key===']'){e.preventDefault();nextClick();return;}
     if(e.key==='['){e.preventDefault();prevClick();return;}
     if(e.key==='f'||e.key==='F'){e.preventDefault();toggleFlag();return;}
@@ -7039,7 +7093,7 @@ function renderRef(){
   const st=_refState,root=document.getElementById('ref-root');
   if(!root)return;
   const chips=[['all','All'],...REF_SECTIONS.map(s=>[s.id,s.title])].map(([k,l])=>_refChip(k,l)).join('');
-  root.innerHTML=`<div class="tab-head"><div class="tab-eyebrow">Cram sheet</div><div class="tab-title">Last-mile reference</div>
+  root.innerHTML=`<div class="tab-head"><div class="tab-eyebrow">Cram sheet</div><h1 class="tab-title" tabindex="-1">Last-mile reference</h1>
     <div class="tab-sub">Ports, acronyms, crypto, PKI, frameworks, governance, risk maths, incident response and attack tells, written to SY0-701 depth. Search it, or drill it as flashcards.</div></div>
     <div class="ref-bar">
       <input class="cloud-input" id="ref-q" type="search" placeholder="Search e.g. 636, OCSP, RPO, SAML" value="${esc(st.q)}" data-on-input="refSearch(this.value)" aria-label="Search the cram sheet"${st.mode==='cards'?' disabled':''}>
@@ -7060,7 +7114,7 @@ function refStep(d,known){const st=_refState;if(d>0&&known)st.known++;st.i=Math.
 
 // ---------- ROUTER ----------
 const ROUTES={'#/':'screen-dashboard','#/ref':'screen-ref','#/exam':'screen-sets','#/study':'screen-study','#/lab':'screen-lab','#/sy801':'screen-sy801','#/review':'screen-review','#/analytics':'screen-analytics','#/settings':'screen-settings'};
-let _lastHash=null;
+let _lastHash=null, _routedOnce=false;
 function route(){
   let h=location.hash||'#/';
   if(!ROUTES[h])h='#/';
@@ -7073,6 +7127,8 @@ function route(){
   const map={'screen-ref':renderRef,'screen-dashboard':renderDashboard,'screen-sets':renderSets,'screen-study':renderStudy,'screen-lab':renderLab,'screen-sy801':renderSY801,'screen-review':renderReview,'screen-analytics':renderAnalytics,'screen-settings':renderSettingsPage};
   showScreen(ROUTES[h]);
   (map[ROUTES[h]]||renderDashboard)();
+  if(_routedOnce){ const h1=document.querySelector('#'+ROUTES[h]+' h1'); if(h1)try{h1.focus({preventScroll:true});}catch(e){} }
+  _routedOnce=true;
   document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.route===h));
   document.querySelectorAll('.tab-item').forEach(b=>b.classList.toggle('active',b.dataset.route===h||(b.dataset.more||'').split(' ').includes(h)));
   document.querySelectorAll('.tab-item.active').forEach(b=>b.setAttribute('aria-current','page'));
@@ -7293,13 +7349,13 @@ function exportProgress(){
 function renderSettings(){
   const stats=_loadJson(STATS_KEY,{});
   const attempts=_loadJson(ATTEMPTS_KEY,[]);
-  const t=document.documentElement.dataset.theme||'slate';
+  const t=document.documentElement.dataset.theme||'amoled';
   const cfg=cloudCfg();
   return `
   <div class="panel">
     <h3>Appearance</h3>
     <div class="themeset">
-      ${[['slate','Slate','linear-gradient(135deg,#10141d 55%,#1a2030)'],['light','Light','linear-gradient(135deg,#e7e9ef 55%,#c9cede)'],['amoled','AMOLED','linear-gradient(135deg,#000 60%,#111)']]
+      ${[['amoled','Black','linear-gradient(90deg,#000 62%,#151517 62%)'],['slate','Graphite','linear-gradient(90deg,#111214 62%,#1f2024 62%)'],['light','Paper','linear-gradient(90deg,#f5f4f0 62%,#ffffff 62%)']]
         .map(([id,name,prev])=>`<button class="theme-card ${t===id?'selected':''}" data-themeopt="${id}" data-on-click="setTheme('${id}')"><div class="theme-prev" style="background:${prev}"></div><div class="theme-name">${name}</div></button>`).join('')}
     </div>
   </div>
@@ -7352,7 +7408,7 @@ function renderSettings(){
 }
 let _settingsCtx=null;
 function settingsBoardMarkup(eyebrow,sub){
-  return`<div class="tab-head"><div class="tab-eyebrow">${eyebrow}</div><div class="tab-title">Settings</div><div class="tab-sub">${sub}</div></div>
+  return`<div class="tab-head"><div class="tab-eyebrow">${eyebrow}</div><h1 class="tab-title" tabindex="-1">Settings</h1><div class="tab-sub">${sub}</div></div>
   ${renderSettings()}`;
 }
 function renderSettingsPage(){
@@ -7378,44 +7434,82 @@ function resumeAttemptNow(){
 }
 function discardAttemptNow(){discardExamSnapshot();renderDashboard();}
 
+// ---------- DASHBOARD: countdown, readiness, one next step ----------
+function setExamDate(v){ PREFS.examDate=/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v:''; savePrefs(); renderDashboard(); }
+function _daysToExam(){
+  if(!PREFS.examDate)return null;
+  const [y,m,d]=PREFS.examDate.split('-').map(Number); const t=new Date(y,m-1,d); const n=new Date(); n.setHours(0,0,0,0);
+  return Math.round((t-n)/DAY_MS);
+}
+function _fullForms(){ return _loadJson(ATTEMPTS_KEY,[]).filter(a=>a.mode==='exam'&&a.total===90&&a.track!=='801'); }
+function nextBestAction(){
+  if(hasExamSnapshot())return null; // the resume banner takes the slot
+  const attempts=_loadJson(ATTEMPTS_KEY,[]), forms=_fullForms(), due=dueReviewIds();
+  const last=attempts[attempts.length-1];
+  const seen=new Set(forms.map(a=>a.variant));
+  const nextForm=EXAM_VARIANTS.find(v=>!seen.has(v.id))||EXAM_VARIANTS.slice().sort((x,y)=>{
+    const lx=Math.max(0,...forms.filter(a=>a.variant===x.id).map(a=>a.at)),ly=Math.max(0,...forms.filter(a=>a.variant===y.id).map(a=>a.at));return lx-ly;})[0];
+  const formAct={title:`Sit ${nextForm.label}`,why:forms.length?`${nextForm.label} is the form you have gone longest without. Timed, 90 questions.`:'A first full form gives you a baseline score and shows which objectives need work.',
+    btn:'Start '+nextForm.label,act:`launchSession(${JSON.stringify({mode:'exam',variant:nextForm.id,label:nextForm.label})})`};
+  if(!attempts.length)return formAct;
+  if(due.length>=5)return {title:`Review ${Math.min(25,due.length)} due question${due.length===1?'':'s'}`,why:'Questions you missed are back on schedule (1, 3 and 7 days later). Clearing them is the fastest way to stop repeat misses.',btn:'Start review',act:'launchDueReview()'};
+  const weak=weakObjectives(3);
+  if(last&&last.mode==='exam'&&weak.length)return {title:'Drill your weakest objectives',why:`${weak.map(w=>w.o).join(', ')} are your lowest-scoring objectives across recent sessions.`,btn:'Start weak-spot drill',act:'launchWeakSpot()'};
+  if(due.length)return {title:`Review ${due.length} due question${due.length===1?'':'s'}`,why:'A short review of questions you missed before.',btn:'Start review',act:'launchDueReview()'};
+  return formAct;
+}
+function _readinessSvg(forms){
+  const pts=forms.slice(-5).map(a=>calcScaledScore(a.score));
+  const lo=Math.max(100,Math.floor((Math.min(...pts,700)-40)/50)*50), hi=Math.min(900,Math.ceil((Math.max(...pts,800)+30)/50)*50);
+  const W=280,H=110,P=12, y=v=>H-P-(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo)*(H-2*P);
+  const x=i=>pts.length===1?W/2:P+6+i*(W-2*P-12)/(pts.length-1);
+  const line=pts.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
+  return `<svg class="ready-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Last ${pts.length} full-form scores: ${pts.join(', ')}">
+    <line x1="${P}" x2="${W-P}" y1="${y(750)}" y2="${y(750)}" class="ready-pass"/>
+    <text x="${P}" y="${y(750)-5}" class="ready-pass-l">pass 750</text>
+    ${pts.length>1?`<path d="${line}" class="ready-line"/>`:''}
+    ${pts.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" class="ready-dot${v>=750?' ok':''}"><title>${v}</title></circle>
+      <text x="${x(i)}" y="${y(v)+(v>=750?-9:16)}" text-anchor="${pts.length>1&&i===pts.length-1?'end':pts.length>1&&i===0?'start':'middle'}" class="ready-val">${v}</text>`).join('')}
+  </svg>`;
+}
 function renderDashboard(){
-  const attempts=_loadJson(ATTEMPTS_KEY,[]);
-  const exams=attempts.filter(a=>a.mode==='exam'&&a.total===90);
-  const base=exams.length?exams:attempts;
-  const recent=base.slice(-5);
-  const readiness=recent.length?Math.round(recent.reduce((s,a)=>s+a.score,0)/recent.length):0;
-  const avg=attempts.length?Math.round(attempts.reduce((s,a)=>s+a.score,0)/attempts.length):0;
-  const answered=attempts.reduce((s,a)=>s+(a.total||0),0);
-  const stats=_loadJson(STATS_KEY,{});
-  const mastered=Object.values(stats).filter(s=>s.a>=2&&s.last).length;
-  const nb=missedLastTime().length;
-  const weak=weakestDomains(3);
+  const forms=_fullForms(), attempts=_loadJson(ATTEMPTS_KEY,[]);
+  const days=_daysToExam();
+  const recent=forms.slice(-3).map(a=>calcScaledScore(a.score));
+  const projected=recent.length?Math.round(recent.reduce((t,v)=>t+v,0)/recent.length):null;
+  const nba=nextBestAction();
+  const due=dueReviewIds().length;
+  const countdown=days===null?`<label class="dash-date">Exam date <input type="date" aria-label="Exam date" data-on-change="setExamDate(this.value)"></label>`
+    :`<div class="dash-count"><span>${esc(new Date(PREFS.examDate+'T12:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}))}</span>
+       <button class="link-btn" data-on-click="setExamDate('')">Change date</button></div>`;
   $('dashboard-root').innerHTML=`
-  <div class="tab-head"><div class="tab-eyebrow">Overview</div><div class="tab-title">${attempts.length?`Readiness ${readiness}%`:'Security+ SY0-701'}</div>
-  <div class="tab-sub">${attempts.length?`Average raw score of your last ${recent.length} session${recent.length>1?'s':''}. The pass mark is 70% raw, which scales to 750 / 900.`:'No sessions recorded yet. Start with a full-length form or a short drill.'}</div></div>
-  ${snapBanner()}
-  <div class="stat-row">
-    <div class="stat-card"><div class="k">Sessions</div><div class="v">${attempts.length}</div><div class="s">${exams.length} full-length</div></div>
-    <div class="stat-card"><div class="k">Average score</div><div class="v">${avg}%</div><div class="s">across all sessions</div></div>
-    <div class="stat-card"><div class="k">Questions</div><div class="v">${answered}</div><div class="s">served across all sessions</div></div>
-    <div class="stat-card"><div class="k">Mastered</div><div class="v">${mastered}</div><div class="s">seen 2+ times, right last time</div></div>
+  <div class="dash-head">
+    <div><div class="tab-eyebrow">Security+ SY0-701</div><h1 class="dash-title" tabindex="-1">${days===null?'Exam prep':days>0?`${days} day${days===1?'':'s'} out`:days===0?'Exam day':'Exam done'}</h1></div>
+    ${countdown}
   </div>
-  <div class="panel"><h3>Start</h3><div class="quick-grid">
-    <button class="quick-card" data-on-click='launchSession(${JSON.stringify({mode:'exam',variant:1,label:'Exam A'})})'><b><svg class="ico"><use href="#i-exam"/></svg>Full exam</b><span>90 questions · 90 minutes · PBQs first</span></button>
-    <button class="quick-card" data-on-click="launchSession({mode:'study',count:20,timeLimit:1200,explain:false})"><b><svg class="ico"><use href="#i-clock"/></svg>20-question drill</b><span>Timed · mixed domains</span></button>
-    <button class="quick-card" data-on-click="go('#/exam')"><b><svg class="ico"><use href="#i-grid"/></svg>Domain exams</b><span>15 sets · 3 per domain · 30 questions each</span></button>
-    <button class="quick-card" data-on-click="go('#/lab')"><b><svg class="ico"><use href="#i-lab"/></svg>PBQ Lab</b><span>9 families · ${PBQ_SEEDS.length} interactive scenarios</span></button>
-    <button class="quick-card" data-on-click="go('#/sy801')"><b><svg class="ico"><use href="#i-target"/></svg>SY0-801 preview</b><span>Experimental · V8 objectives, AI coverage, 90-item preview</span></button>
-    <button class="quick-card" data-on-click="go('#/review')"><b><svg class="ico"><use href="#i-review"/></svg>Review queue</b><span>${nb?`${nb} missed in the last session`:'No outstanding misses'}</span></button>
-  </div></div>
-  <div class="panel"><h3>Weakest domains</h3>${weak.length?`<div>${weak.map(w=>`
-    <div style="display:grid;grid-template-columns:84px minmax(0,1fr) 44px;gap:12px;align-items:center;margin-bottom:12px;width:100%" title="${esc(DOMAINS[w.d]||'')}">
-      <span class="mini-tag${w.acc<0.75?' bad':''}" style="white-space:nowrap">Domain ${w.d.replace('.0','')}</span>
-      <div class="bar-track-full"><div class="bar-fill" style="width:${Math.round(w.acc*100)}%"></div></div>
-      <span class="pct">${Math.round(w.acc*100)}%</span>
-    </div>`).join('')}</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">${weak.map(w=>`<button class="chip" data-on-click="launchSession({mode:'study',count:15,domain:'${w.d}',timeLimit:900,explain:false})">Drill ${w.d} · 15 questions</button>`).join('')}</div>`
-    :'<div style="color:var(--text-dim);font-size:12px">Domain accuracy appears after your first completed session.</div>'}</div>`;
+  ${snapBanner()}
+  ${nba?`<section class="next-card" aria-labelledby="next-h">
+    <div class="next-k">Next step</div>
+    <h2 id="next-h">${esc(nba.title)}</h2>
+    <p>${esc(nba.why)}</p>
+    <button class="btn-solid" data-on-click='${nba.act.replace(/'/g,"&#39;")}'>${esc(nba.btn)}</button>
+  </section>`:''}
+  <section class="dash-ready" aria-labelledby="ready-h">
+    <div class="dash-ready-text">
+      <h2 id="ready-h" class="panel-k">Readiness</h2>
+      ${projected===null?`<p class="dash-muted">Sit a full 90-question form to get a reading.</p>`
+        :`<div class="dash-score ${projected>=750?'ok':'low'}">${projected}<small>/900</small></div>
+          <p class="dash-muted">Average of your last ${recent.length} full form${recent.length===1?'':'s'}. ${projected>=790?'Comfortably above the 750 pass mark.':projected>=750?'Just above the pass mark, so keep the margin growing.':`${750-projected} points below the pass mark.`}</p>`}
+    </div>
+    ${forms.length?_readinessSvg(forms):''}
+  </section>
+  <nav class="dash-links" aria-label="Other practice">
+    <button data-on-click="go('#/exam')">Exam forms</button>
+    <button data-on-click="launchSession({mode:'study',count:20,timeLimit:1200,explain:false})">20-question drill</button>
+    <button data-on-click="go('#/lab')">PBQ lab</button>
+    <button data-on-click="launchDueReview()" ${due?'':'disabled'}>Review due${due?` · ${due}`:''}</button>
+    <button data-on-click="go('#/ref')">Cram sheet</button>
+  </nav>`;
 }
 
 const EXAM_SETS=[
@@ -7440,7 +7534,7 @@ function renderSets(){
   const full=EXAM_SETS.filter(s=>s.group==='full');
   const drills=EXAM_SETS.filter(s=>s.group==='drill');
   $('sets-root').innerHTML=`
-  <div class="tab-head"><div class="tab-eyebrow">Exams</div><div class="tab-title">Exam Forms</div>
+  <div class="tab-head"><div class="tab-eyebrow">Exams</div><h1 class="tab-title" tabindex="-1">Exam Forms</h1>
   <div class="tab-sub">Five full-length forms, each scored pass/fail against the SY0-701 blueprint. Every form draws a unique PBQ set (placed at the start by default, configurable in Settings), with no cross-form duplication. Drills are timed and balanced. The domain exams isolate one objective area: each domain has three disjoint 30-question sets (27 MCQs plus 3 PBQs) drawn from a 90-item pool, so all three can be taken back to back without repeats.</div></div>
   <h3 class="section-label">Full-length · 90 questions · 90 minutes</h3>
   <div class="set-grid">${full.map(_setCard).join('')}</div>
@@ -7531,7 +7625,7 @@ function exitReviewModeIfAny(){ if(S.reviewMode&&typeof exitReviewMode==='functi
 
 function renderStudy(){
   $('study-root').innerHTML=`
-  <div class="tab-head"><div class="tab-eyebrow">Study</div><div class="tab-title">Study Modes</div>
+  <div class="tab-head"><div class="tab-eyebrow">Study</div><h1 class="tab-title" tabindex="-1">Study Modes</h1>
   <div class="tab-sub">Untimed practice with explanations, or timed rehearsal without feedback. Every answer updates your review queue and analytics.</div></div>
   <div class="quick-grid">${STUDY_MODES.map((m,i)=>`
     <button class="quick-card" data-on-click='${i===3?`retestIds(weakestTwenty())`:`launchSession(${JSON.stringify(m.cfg)})`}'>
@@ -7575,7 +7669,7 @@ function renderLab(){
   const fams=pbqFamilies();
   const total=fams.reduce((t,f)=>t+f.n,0);
   $('lab-root').innerHTML=`
-  <div class="tab-head"><div class="tab-eyebrow">PBQ Lab</div><div class="tab-title">Performance-Based Questions</div>
+  <div class="tab-head"><div class="tab-eyebrow">PBQ Lab</div><h1 class="tab-title" tabindex="-1">Performance-Based Questions</h1>
   <div class="tab-sub">${fams.length} scenario families · ${total} interactive PBQs. Untimed, with model solutions on every item.</div></div>
   <div class="quick-grid">
     <button class="quick-card" data-on-click="launchPbqFamily({type:'mixed',name:'Mixed PBQ Lab'})">
@@ -7615,7 +7709,7 @@ function renderReview(){
   const idx=_qIndex();
   const last=missedLastTime(), ever=everMissed();
   $('review-root').innerHTML=`
-  <div class="tab-head"><div class="tab-eyebrow">Review</div><div class="tab-title">Review Queue</div>
+  <div class="tab-head"><div class="tab-eyebrow">Review</div><h1 class="tab-title" tabindex="-1">Review Queue</h1>
   <div class="tab-sub">Questions you missed, ordered by most recent session. Retest one or all.</div></div>
   ${last.length?`<div class="panel"><h3>Missed last session · ${last.length}</h3>
     <div style="margin-bottom:12px"><button class="chip selected" data-on-click="retestIds(missedLastTime())">Retest ${Math.min(last.length,25)} questions</button></div>
@@ -7636,6 +7730,33 @@ function activityCells(attempts){
   while(d<=today){const k=_dayKey(d.getTime());cells.push({k,n:byDay[k]||0,label:d.toLocaleDateString()});d.setDate(d.getDate()+1);}
   return cells;
 }
+function objectiveMapHtml(){
+  const by=objectiveStats(60);
+  const doms=['1.0','2.0','3.0','4.0','5.0'];
+  const cell=o=>{const r=by[o];const acc=r&&r.n?r.ok/r.n:null;
+    const lvl=acc===null?'none':acc>=0.85?'hi':acc>=0.7?'ok':acc>=0.55?'mid':'lo';
+    return `<button class="om-cell om-${lvl}" data-obj="${o}" title="${esc(o+' '+OBJ701[o])}${r?` · ${r.ok}/${r.n} correct`:' · not seen yet'}" aria-label="Objective ${o}: ${acc===null?'not seen yet':Math.round(acc*100)+' percent'}"><span>${o}</span><b>${acc===null?'·':Math.round(acc*100)}</b></button>`;};
+  return `<div class="panel"><h3>Objectives</h3>
+    <p class="panel-note">Accuracy per exam objective over your last 60 sessions. Hover or tap for the title.</p>
+    <div class="om">${doms.map(d=>`<div class="om-row"><span class="om-d" title="${esc(DOMAIN_NAMES[d])}">${d.replace('.0','')}</span>
+      <div class="om-cells">${Object.keys(OBJ701).filter(o=>o[0]===d[0]).map(cell).join('')}</div></div>`).join('')}</div>
+    <div class="om-legend"><span><i class="om-sw om-hi"></i>85%+</span><span><i class="om-sw om-ok"></i>70–84</span><span><i class="om-sw om-mid"></i>55–69</span><span><i class="om-sw om-lo"></i>under 55</span><span><i class="om-sw om-none"></i>not seen</span></div>
+  </div>`;
+}
+function pacingHtml(attempts){
+  const forms=attempts.filter(a=>a.mode==='exam'&&a.total===90).slice(-5);
+  if(!forms.length)return '';
+  let mc=0,mn=0,pc=0,pn=0;
+  forms.forEach(a=>a.items.forEach(it=>{ if(!it.sec)return; if(String(it.type).startsWith('pbq')){pc+=it.sec;pn++;}else{mc+=it.sec;mn++;} }));
+  const used=Math.round(forms.reduce((t,a)=>t+(a.dur||0),0)/forms.length);
+  const m=mn?Math.round(mc/mn):0, pq=pn?Math.round(pc/pn):0;
+  return `<div class="panel"><h3>Pacing · last ${forms.length} full form${forms.length===1?'':'s'}</h3>
+    <dl class="pace">
+      <div><dt>Per MCQ</dt><dd>${m}s</dd><small>${m>60?'over the 60s budget':'inside the 60s budget'}</small></div>
+      <div><dt>Per PBQ</dt><dd>${fmtClock(pq)}</dd><small>${pq>360?'heavy; consider skipping and returning':'workable'}</small></div>
+      <div><dt>Time used</dt><dd>${fmtClock(used)}</dd><small>of 90:00 on average</small></div>
+    </dl></div>`;
+}
 function renderAnalytics(){
   const attempts=_loadJson(ATTEMPTS_KEY,[]);
   const exams=attempts.filter(a=>a.mode==='exam'&&a.total===90);
@@ -7648,32 +7769,21 @@ function renderAnalytics(){
   const agg={};
   attempts.forEach(a=>(a.items||[]).forEach(it=>{const g=agg[it.d]||(agg[it.d]={n:0,ok:0});g.n++;if(it.ok)g.ok++;}));
   const domains=Object.entries(agg).map(([d,g])=>({d,acc:Math.round(g.ok/g.n*100),n:g.n})).sort((a,b)=>a.d.localeCompare(b.d));
-  const cells=activityCells(attempts);
   $('analytics-root').innerHTML=`
-  <div class="tab-head"><div class="tab-eyebrow">Analytics</div><div class="tab-title">Progress</div>
-  <div class="tab-sub">Score history and accuracy by exam domain, computed from recorded attempts on this device.</div></div>
+  <div class="tab-head"><div class="tab-eyebrow">Analytics</div><h1 class="tab-title" tabindex="-1">Progress</h1>
+  <div class="tab-sub">Score history, accuracy per exam objective and pacing, from your recorded sessions.</div></div>
   <div class="stat-row">
     <div class="stat-card"><div class="k">Sessions</div><div class="v">${attempts.length}</div><div class="s">${exams.length} full-length · ${attempts.length-exams.length} drills</div></div>
     <div class="stat-card"><div class="k">Average · last 10</div><div class="v">${attempts.length?avg10+'%':'—'}</div><div class="s">all modes</div></div>
     <div class="stat-card"><div class="k">Full-exam pass rate</div><div class="v">${passRate===null?'—':passRate+'%'}</div><div class="s">750 / 900 or above</div></div>
     <div class="stat-card"><div class="k">Time on task</div><div class="v">${Math.round(timeSec/60)}<span style="font-size:12px;color:var(--text-dim)"> min</span></div><div class="s">${totalQ} questions answered</div></div>
   </div>
-  <div class="panel"><h3>Activity · last 12 weeks</h3>
-    <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
-      <div class="hm">${cells.map(c=>`<div class="hm-cell${c.n?' l'+Math.min(4,c.n):''}" title="${c.label} · ${c.n} session${c.n===1?'':'s'}"></div>`).join('')}</div>
-      <div class="hm-legend">Less<span class="hm-cell"></span><span class="hm-cell l2"></span><span class="hm-cell l3"></span><span class="hm-cell l4"></span>More</div>
-    </div>
-  </div>
   <div class="panel"><h3>Score trend</h3>${last15.length?`
     <div class="trend">${last15.map(a=>`<div class="trend-col" title="${esc(a.label||a.mode)} · ${a.score}% · ${new Date(a.at).toLocaleDateString()}"><div class="trend-bar" style="height:${Math.max(4,a.score)}%"></div><div class="trend-lbl">${a.score}</div></div>`).join('')}</div>
     <div class="trend-meta"><span>${new Date(last15[0].at).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</span><span>${new Date(last15[last15.length-1].at).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</span></div>`
     :'<div style="color:var(--text-dim);font-size:12px">No sessions recorded yet.</div>'}</div>
-  <div class="panel"><h3>Domain accuracy</h3>${domains.length?domains.map(d=>`
-    <div style="display:grid;grid-template-columns:44px 1fr 52px;gap:12px;align-items:center;margin-bottom:11px">
-      <span class="mini-tag" title="${DOMAIN_NAMES[d.d]||''}">DO ${d.d.replace('.0','')}</span>
-      <div class="bar-track-full" title="${DOMAIN_NAMES[d.d]||''}"><div class="bar-fill" style="width:${d.acc}%"></div></div>
-      <span class="pct">${d.acc}%</span></div>`).join('')
-    :'<div style="color:var(--text-dim);font-size:12px">No domain data yet.</div>'}</div>
+  ${objectiveMapHtml()}
+  ${pacingHtml(attempts)}
   <div class="panel"><h3>Recent attempts</h3>${attemptRowsHtml(8)}</div>`;
 }
 
