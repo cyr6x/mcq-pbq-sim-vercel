@@ -7,6 +7,7 @@ Live: [22mcq-pbq-sim-vercel22.vercel.app](https://22mcq-pbq-sim-vercel22.vercel.
 ## What it does
 
 - **Five full-length exam forms (A–E)**: 90 questions, 90 minutes, drawn by domain weight from a 480-question bank. Forms share only 3–4 MCQs per pair.
+- **Fresh form**: a 90-question exam built from the questions you have answered least (never-answered first), for an honest score that repeats cannot inflate.
 - **Exam conditions**: a briefing before each timed exam (the clock starts on Start), standard or pressure timing (75 of 90 minutes), strike-out (Shift+letter), stem highlighting (select text, press H), hints that are recorded in the report, pause and flags.
 - **30 exhibit questions**: logs, configs, headers and tables shown with the question, weighted toward Security Operations.
 - **24 unique PBQs across the forms** drawn from a 70-scenario pool, with zero cross-form duplication and 5/4/6/5/4 PBQs per form. PBQs are interleaved through the form, not clustered at the front.

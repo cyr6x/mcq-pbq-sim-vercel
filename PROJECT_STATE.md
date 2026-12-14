@@ -25,6 +25,14 @@ SY0-701 Security+ exam simulator: five full-length exam forms, drills, interacti
 - Icons: inline SVG sprite (`<symbol id="i-*">`) at top of `<body>`; `.ico` class inherits stroke.
 - Cloud sync: settings panel → dynamic `import()` of `@supabase/supabase-js` only when configured; local data is never deleted by connecting; uploads are idempotent via `client_key`; RLS scopes rows to `auth.uid()`.
 
+## Round 2026-12-14: item-writing pass against CompTIA's published style
+- Benchmarked against CompTIA's own V7 practice page, ITExams and FigigExams screenshots: CompTIA uses short scenarios, "Which of the following...", same-category options of similar length. Our difficulty matched; our wording and option lengths did not.
+- **Answer-length cue removed**: the key was the longest option in 55% of single-answer MCQs (253/480 had the key at least as long as every distractor). ~370 option edits across all five domains; now longest 9%, shortest 31%, mean key/distractor length 1.00. Throwaway distractors (invented acronym expansions, wrong-category options) replaced with same-category near misses (e.g. SOAR vs SIEM/XDR/UEBA; EDR vs DLP/SIEM/NIDS; control categories now Managerial/Technical/Operational/Physical).
+- **CompTIA phrasing**: question sentences converted to "Which of the following..." (94% of MCQs) and BEST added where the scenario supports a judgement (qualifier share 27% -> 42%). Stems, keys and explanations otherwise unchanged.
+- **Scope**: r024 (fileless) rewritten to rootkit; r228 reframed to on-host indicators; Adware distractors -> Bloatware; r061 drops the NIST SP 800-61 reference; dx042/dx044 drop OV/EV.
+- **Fresh form** (`launchFreshForm`/`freshFormIds`): a 90-item exam at domain weights from the least-answered questions (never-answered first) plus one least-seen PBQ per domain; counts as a full-length sitting. Card shows how many MCQs remain unanswered.
+- Tests: whitebox 170 (adds length-cue, phrasing, retired-term and fresh-form guards); audit exhibit rule no longer trips on "Which of the following log sources".
+
 ## Round 2026-12-09: deletion, PBQ scope review, SY0-801 removed, accessibility
 - **SY0-801 preview removed** (V8 content returns as its own exam once multi-exam support lands). Old attempts recorded on the 801 track stay in history tagged "Retired SY0-801, not counted" and are excluded from stats.
 - **Attempt deletion**: `deleteAttempts(keys)` removes attempts, rebuilds stats and shows an 8 s undo toast (`undoDelete`, `_commitUndo`). Tombstones live in `sy0701_deleted` (key → 0 unsent / 1 confirmed, capped 2000). Entry points: trash button per history row, Select mode with bulk delete (`histToggleAll`/`histSelect`/`histPick`/`histDeleteSelected`), "Don't count this attempt" on results (`deleteLastAttempt`), Settings → Import JSON (`importProgress`, validated through `_cleanRemoteRow`, 5 MB cap) and Erase all.
