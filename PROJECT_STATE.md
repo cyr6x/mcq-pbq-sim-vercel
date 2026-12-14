@@ -1,12 +1,12 @@
 # Project State
 
 ## Objective
-SY0-701 Security+ exam simulator: five full-length exam forms, drills, interactive PBQ practice, post-exam review and analytics, plus a clearly labelled **experimental SY0-801 (V8) preview section**. Deployed as a single static page.
+SY0-701 Security+ exam simulator: five full-length exam forms, drills, interactive PBQ practice, post-exam review and analytics. Deployed as a single static page.
 
 ## Stack
 - frontend: vanilla HTML/CSS/JS, no build step: `index.html` (markup), `assets/app.js`, `assets/app.css`, `assets/boot.js`, `assets/fonts/` (IBM Plex, OFL)
 - backend: none (static hosting); optional Supabase for cross-device sync
-- database: browser localStorage (authoritative); Supabase `sim_attempts` via `sim_push`/`sim_pull`/`sim_forget` RPCs (optional mirror)
+- database: browser localStorage (authoritative); Supabase `sim_attempts` + `sim_deleted` (tombstones) via `sim_push`/`sim_pull`/`sim_forget`/`sim_delete`/`sim_deleted_keys` RPCs (optional mirror)
 - auth: none; a random sync key scopes cloud rows (only its sha256 is stored)
 - deployment: Vercel static (`vercel.json`, outputDirectory `.`)
 - repo: `cyr6x/mcq-pbq-sim-vercel`
@@ -25,15 +25,21 @@ SY0-701 Security+ exam simulator: five full-length exam forms, drills, interacti
 - Icons: inline SVG sprite (`<symbol id="i-*">`) at top of `<body>`; `.ico` class inherits stroke.
 - Cloud sync: settings panel → dynamic `import()` of `@supabase/supabase-js` only when configured; local data is never deleted by connecting; uploads are idempotent via `client_key`; RLS scopes rows to `auth.uid()`.
 
-## SY0-801 Experimental Preview (added 2026-11)
-- **Status: experimental, unofficial, not affiliated with CompTIA.** Content is authored from CompTIA's published SY0-801 V8 exam objectives (document version 2.0, linked from `comptia.org/en-us/certifications/security/v8/`). No dump content, no reconstructed live items.
-- Exam facts reflected in the UI: launch 17 Nov 2026; up to 90 questions in 90 minutes; 750/900; English only; SY0-701 English retires 11 Jun 2027; 27 objectives across 5 domains with weights **16 / 24 / 19 / 27 / 14**.
-- Data block (inserted right after `SEED_QUESTIONS`): `SY801_DOMAINS`, `SY801_WEIGHTS`, `SY801_CHANGES`, `SY801_OBJECTIVES` (27 entries), `SY801_MCQS` (**64** native items, 3 multi-select, ids `e001`–`e064`, `exam:'801'`; 18 carry `tag:'new'`), `SY801_PBQS` (**4** native PBQs reusing existing engines: `sy801-p1` AI threat placement 2.6, `sy801-p2` IR sequence incl. negotiation 4.7, `sy801-p3` threat-vector compliance 2.3, `sy801-p4` control-type placement 1.1), `SY801_META`.
-- Track flag: `S.examTrack` (`'701'` default / `'801'`) and `S.sy801Tag`; both are written to and restored from `sy0701_exam_snapshot`. Attempt records now carry `track`.
-- Assembly: `buildExamQuestions()` branches to `buildSY801Questions()` when `S.examTrack==='801'`. Full preview = 4 native PBQs + `pbq002`/`pbq007` (the two genre-crossing V7 PBQs carried forward) + 84 MCQs allocated by V8 domain weight, filled from native 801 items first and then from **carried-forward V7 items remapped through `V7_TO_V8`** (e.g. V7 4.8 IR → V8 4.7; V7 2.5 mitigations → V8 4.1). V7 numbering is dropped (`carried:true`, `v7obj` kept, `reference` rewritten).
-- UI: `#/sy801` screen (`renderSY801`) with an experimental banner + non-affiliation disclaimer, exam-fact strip, V7-vs-V8 weight bars, "what changed in V8" list, per-objective coverage rows with a drill button each, and provenance/limits. Nav entry `SY0-801 Preview` with an `Exp` badge; dashboard and exam-set cards link to it. During an 801 session `#exam-screen[data-track="801"]` shows a persistent `.track-note` band and the mode chip reads `SY0-801 · Experimental`; results subtitle reads `SY0-801 (V8) Experimental Preview`.
-- Domain labels in the item header, results breakdown and weak-objective callout route through `domLabel(d)`, which switches to `SY801_DOMAINS` on the 801 track.
-- `_qIndex()` and `retestIds()` are track-aware, so retesting an 801 item (or `sy801-*` PBQ) reopens on the 801 track; `newExamFromReview()` cycles the 801 seed (variants 1–3) instead of the 701 variant list.
+## Round 2026-12-14: item-writing pass against CompTIA's published style
+- Benchmarked against CompTIA's own V7 practice page, ITExams and FigigExams screenshots: CompTIA uses short scenarios, "Which of the following...", same-category options of similar length. Our difficulty matched; our wording and option lengths did not.
+- **Answer-length cue removed**: the key was the longest option in 55% of single-answer MCQs (253/480 had the key at least as long as every distractor). ~370 option edits across all five domains; now longest 9%, shortest 31%, mean key/distractor length 1.00. Throwaway distractors (invented acronym expansions, wrong-category options) replaced with same-category near misses (e.g. SOAR vs SIEM/XDR/UEBA; EDR vs DLP/SIEM/NIDS; control categories now Managerial/Technical/Operational/Physical).
+- **CompTIA phrasing**: question sentences converted to "Which of the following..." (94% of MCQs) and BEST added where the scenario supports a judgement (qualifier share 27% -> 42%). Stems, keys and explanations otherwise unchanged.
+- **Scope**: r024 (fileless) rewritten to rootkit; r228 reframed to on-host indicators; Adware distractors -> Bloatware; r061 drops the NIST SP 800-61 reference; dx042/dx044 drop OV/EV.
+- **Fresh form** (`launchFreshForm`/`freshFormIds`): a 90-item exam at domain weights from the least-answered questions (never-answered first) plus one least-seen PBQ per domain; counts as a full-length sitting. Card shows how many MCQs remain unanswered.
+- Tests: whitebox 170 (adds length-cue, phrasing, retired-term and fresh-form guards); audit exhibit rule no longer trips on "Which of the following log sources".
+
+## Round 2026-12-09: deletion, PBQ scope review, SY0-801 removed, accessibility
+- **SY0-801 preview removed** (V8 content returns as its own exam once multi-exam support lands). Old attempts recorded on the 801 track stay in history tagged "Retired SY0-801, not counted" and are excluded from stats.
+- **Attempt deletion**: `deleteAttempts(keys)` removes attempts, rebuilds stats and shows an 8 s undo toast (`undoDelete`, `_commitUndo`). Tombstones live in `sy0701_deleted` (key → 0 unsent / 1 confirmed, capped 2000). Entry points: trash button per history row, Select mode with bulk delete (`histToggleAll`/`histSelect`/`histPick`/`histDeleteSelected`), "Don't count this attempt" on results (`deleteLastAttempt`), Settings → Import JSON (`importProgress`, validated through `_cleanRemoteRow`, 5 MB cap) and Erase all.
+- **Cloud**: `cloudSync` sends unsent tombstones via `sim_delete` (≤500 per call; pending-undo keys held back), pushes, pulls, reads `sim_deleted_keys` and filters the merge. `sim_push` refuses tombstoned keys server-side, so another device cannot resurrect them. Old schema (RPC 404/PGRST202) degrades to local-only deletion with a "re-run schema.sql" notice.
+- **PBQ scope review (all 70)**: every PBQ objective verified against `OBJ701`; references normalised to `Objective X.Y - <official title>`. Retagged 12 PBQs to their true objective (IR → 4.8, forensics → 4.9, vuln mgmt → 4.3, pentest → 5.5). Sequence PBQs curated to five valid steps so the right-sizer no longer drops containment, CAB approval etc. Out-of-scope content replaced: fileless (→ logic bomb), SOC 2, kubectl/NetworkPolicy, NIST SP 800-61, EV/OV certificates, ITIL, community cloud, disposal zone. Six PBQs rewritten (pbq005, 026, 040, 058, 059, 066). Explanations now only reference displayed items. `PBQ_OUT_OF_SCOPE` is empty; domain counts 14/10/16/17/13.
+- **Accessibility**: labelled every PBQ select, focusable labelled log/evidence regions, strike button moved beside (not inside) the option row (`.opt-cell`), valid roles on drag zones, `dl` markup fixed, AA contrast fixes for Paper code panels, status colours, Graphite danger and text on accent (`--on-accent`).
+- **Performance/SEO**: `app.js` loaded with `defer`, meta description, theme-color, SVG favicon. Lighthouse: mobile 94/100/100/100, desktop 100/100/100/100.
 
 ## Per-Domain Exams (added 2026-11)
 - Every domain runs **three disjoint 30-question exams** (`Domain N · Exam 1/2/3`): 27 MCQs + 3 PBQs, 30-minute timer, no explanations until review.
@@ -48,7 +54,7 @@ SY0-701 Security+ exam simulator: five full-length exam forms, drills, interacti
 - Bug: the domain-exam branch of `buildExamQuestions()` returned before `_shuffleQuestion`, so domain exams showed stored order, and 57% of stored keys were "A". Domain exams now shuffle; stored keys in `BULK_MCQS`/`DOMAIN_EXPANSION_MCQ` sit at a pseudo-random position per question (whyWrong remapped).
 - `_balanceKeys(S.questions)` runs in `_doLaunch()` after every build: single-answer keys are spread evenly across the letters in random order, and runs of four identical letters are broken up.
 - Eight single-answer stems that said "Which two/three..." (options are pairs) now say "Which pair/set...", so they no longer read like multi-selects.
-- `tests/audit.js`: launches every exam path (5 forms, 15 domain exams, 3 SY0-801 forms, 4 drills), sits all 20 forms and domain exams through the UI with the keys, and checks: key-letter share <= 36% and no run of 4, multi-select stem/count agreement, all/none-of-the-above, key text in stem, exhibit references, letter references in explanations, duplicate stems, whyWrong keys, PBQ keys selectable and supported by the evidence, grading = 1 after clicking the key, 900 for an all-correct sitting, review highlighting, PBQ Lab launch for every family.
+- `tests/audit.js`: launches every exam path (5 forms, 15 domain exams, 4 drills), sits all 20 forms and domain exams through the UI with the keys, and checks: key-letter share <= 36% and no run of 4, multi-select stem/count agreement, all/none-of-the-above, key text in stem, exhibit references, letter references in explanations, duplicate stems, whyWrong keys, PBQ keys selectable and supported by the evidence, grading = 1 after clicking the key, 900 for an all-correct sitting, review highlighting, PBQ Lab launch for every family.
 
 ## Cram Sheet Coverage Pass (2026-12-04)
 - Ten sections added after mapping the cram sheet against every SY0-701 objective: physical security & deception (1.2), data types & classification (3.3), architecture & infrastructure incl. fail-open/closed, active/passive, inline/tap, firewall types (3.1-3.2), resilience & recovery testing (3.4), vulnerability management (4.3), assessments & penetration testing (5.5), access control/passwords/PAM (4.6), malware/indicators/specialist attacks (2.4), security operations & automation (4.1, 4.4, 4.5, 4.7), risk management & governance detail (5.1-5.4). Post-quantum row removed earlier as out of scope.
@@ -137,9 +143,9 @@ Modernisation pass done (see above). Next: other CompTIA exams, then monetisatio
 - Results and history accuracy use the same full-credit rule (`score >= 0.999`); partial PBQ credit is a separate metric.
 
 ## Verified
+- 2026-12-09, headless Chromium: whitebox 161/161 (adds PBQ scope assertions: objective in OBJ701, domain match, official reference title, banned out-of-scope terms, no trimmed sequences), examsim 125, mobile 114, cram 31, conditions 29, learning 20, dashboard 27, history 33 (new: delete/undo/select/discard/import/erase), csp 36, cloudsync 44 (Postgres 16 + PostgREST stand-in, incl. tombstones, legacy schema and erase-all), audit 0 findings. axe-core 4.10: 0 WCAG 2.1 AA violations over 19 screens × 3 themes × 2 viewports.
 - 2026-11-25, real headless Chromium (Playwright): `tests/whitebox.js` 142/142 — bank integrity (450 MCQs, 70 PBQs, 90 per domain, key counts, no duplicate ids/stems/options), all 74 PBQs (incl. 801) score 1.0 with the oracle and 0 blank and render live + review, all 514 MCQs render/grade, five forms (90 unique, 5/4/6/5/4 PBQs, first/last MCQ, domain weights within ±2, no cross-form PBQ), all-correct = 900 PASS, blank tiles sum to 90, live review hides grading, 15 domain exams (30 items, 3 PBQs, 1800 s, disjoint), three 801 forms, study mode, keyboard, reload + resume, retake/dashboard actions, pass-threshold consistency, XSS escaping, no horizontal overflow at 1440 and 390 px. `tests/examsim.js` 123/123 — Form A taken end to end through the UI (clicks, multi-select cap, PBQ selects, flags, pause/resume by button and key, mid-exam review, end-exam modal, results vs independent recomputation, attempt record, 90-item read-only review walk, filters, dashboard/analytics). Zero console errors besides blocked CDN fetches in the sandbox.
 - Both inline script blocks parse (`node --check`).
-- SY0-801 preview: 78-assertion jsdom suite (`/tmp/t2/test801.js`) — bank integrity, 27-objective map, routing, 90-item assembly with 6 PBQs and V8 domain mix, timer 5400, track chrome, snapshot round-trip, results labelling, tag/domain/mixed drills, all 4 native PBQs rendered and graded (incl. partial credit), cross-track retest, 701 regression, zero console errors. 41-assertion regression suite (`/tmp/t2/test701.js`) — all routes, all 30 PBQs and 270 MCQs render and grade, 5 exam variants, snapshot and timer paths, 801 entry points on dashboard/sets.
 - jsdom whitebox suites: 41 assertions on domain exams (`/tmp/t4/test_domains.js`) — bank totals (450/70), 90 MCQs per domain, answer-key parity, no duplicate stems, 15 exam sets of exactly 30 items with 3 interleaved PBQs, disjointness across the three exams in each domain, every set launched and rendered, timer 1800, full-credit scoring, all 40 new PBQs rendered and scored, five full forms and the 801 preview still intact.
 - 47-assertion full regression suite (`/tmp/t4/test_regress.js`) — every one of the 450 MCQs and 70 PBQs rendered and graded, all routes, sets-screen clicks (Full Exam A, Domain 3 · Exam 2), snapshot round-trip, results labelling, 801 track and drills, PBQ lab.
 - Earlier 156-assertion suite covered boot, `selectCount` parity, `whyWrong` keys, partitioning, post-exam review filters/navigation/model solutions, multi-select cap/read-only, XSS escaping, routes/themes and a randomized fuzz submit/review pass; those invariants are unchanged by this feature.
@@ -152,7 +158,6 @@ Modernisation pass done (see above). Next: other CompTIA exams, then monetisatio
 - Real-browser E2E now runs in headless Chromium (see `tests/`); there is still no Safari/Firefox or physical-device pass.
 - Firewall PBQ defaults are seeded at submit (by design), so an unvisited firewall item counts as answered and can earn partial credit.
 - Domain-exam content: the 180 new MCQs and 40 new PBQs are original but written quickly against the objective list; they are not peer-reviewed for exam realism. The three exams per domain are disjoint by construction, but the pool is fixed, so a fourth sitting repeats content.
-- SY0-801 content is an approximation of an exam that had not yet launched at build time: objective mapping is per the published PDF, but question style, difficulty mix and PBQ formats are our own. Native 801 coverage is uneven (64 items over 27 objectives, from 1 to 5 per objective); the full preview fills the gap with carried-forward V7 items, so an 801 form mixes both flavours. Since 64 < 84 MCQ slots, **every preview form contains the entire native MCQ bank plus 20 carried items** (measured variants 1-3: 64 native / 20 carried, 71-72 of 90 items shared between forms). Repeated 801 forms therefore repeat most content until the native bank grows past ~84 items. Carried items keep V7 wording and may reference V7-only detail not explicitly listed in V8.
 
 ## Security Notes
 - Only the Supabase anon key is entered in the browser (by design). Never add a service-role key.
@@ -170,8 +175,9 @@ Modernisation pass done (see above). Next: other CompTIA exams, then monetisatio
 ## Important Files
 - `index.html`: markup and dialogs.
 - `assets/app.js`: engine, UI, dispatcher. `assets/app.css`: styles (design system v2 at the end).
-- `tests/serve.js`: static server that applies `vercel.json` headers (used by `tests/csp.js`).
-- `supabase/schema.sql`: attempts table + RLS.
+- `tests/serve.js`: static server that applies `vercel.json` headers and gzip (used by `tests/csp.js` and Lighthouse runs).
+- `tests/history.js`: attempt deletion, undo, selection, discard, import, erase.
+- `supabase/schema.sql`: attempts + tombstone tables, RLS, five SECURITY DEFINER RPCs. Idempotent; re-run after updates.
 - `vercel.json`: static no-build configuration.
 
 ## Decisions

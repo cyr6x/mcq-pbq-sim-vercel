@@ -22,7 +22,6 @@ const flag = (area, msg) => findings.push(area + ': ' + msg);
     const run=(label,cfg)=>{_resetForLaunch(cfg);buildExamQuestions();_balanceKeys(S.questions);res.push({label,...share(S.questions)});};
     EXAM_VARIANTS.forEach(v=>run(v.label,{mode:'exam',variant:v.id,label:v.label}));
     ['1.0','2.0','3.0','4.0','5.0'].forEach(d=>[1,2,3].forEach(k=>run('Domain '+d+' exam '+k,{mode:'exam',timeLimit:1800,label:'D',launchOpts:{explicitIds:domainExamIds(d,k)}})));
-    [1,2,3].forEach(v=>run('SY0-801 v'+v,{mode:'exam',track:'801',variant:v}));
     [10,20,45,65].forEach(n=>run('Drill '+n,{mode:'study',count:n}));
     S.questions=[];return res;})()`);
   paths.forEach(r => { if (r.n >= 12 && r.max / r.n > 0.36) flag('pattern', `${r.label}: ${r.max}/${r.n} keys are "${r.top}"`); });
@@ -32,7 +31,7 @@ const flag = (area, msg) => findings.push(area + ': ' + msg);
   runs.forEach(r => { if (r.max >= 4) flag('pattern', `${r.v}: ${r.max} identical keys in a row`); });
 
   // ---------- 2. MCQ logic across the whole bank ----------
-  const mcq = await W(`(()=>{const out=[];const all=[...SEED_QUESTIONS,...SY801_MCQS];
+  const mcq = await W(`(()=>{const out=[];const all=[...SEED_QUESTIONS];
     const words=t=>String(t).toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(' ').filter(w=>w.length>3);
     const stems=new Map();
     all.forEach(q=>{
@@ -43,7 +42,7 @@ const flag = (area, msg) => findings.push(area + ': ' + msg);
       if(q.type==='mcq-multi'&&nWord&&/(TWO|THREE|FOUR)/.test(up)&&!up.includes(nWord))out.push(q.id+': stem count disagrees with selectCount '+q.selectCount);
       q.options.forEach(o=>{if(/^(all|none|both) of the above/i.test(o.text))out.push(q.id+': "'+o.text+'" option');});
       q.options.filter(o=>o.correct).forEach(o=>{const t=o.text.trim();if(t.split(' ').length>=3&&st.toLowerCase().includes(t.toLowerCase()))out.push(q.id+': key text appears verbatim in the stem');});
-      if(!q.evidence&&/\\b(exhibit|shown below|the following (log|diagram|output|table))\\b/i.test(st))out.push(q.id+': stem refers to an exhibit that is not shown');
+      if(!q.evidence&&(/\\b(exhibit|shown below)\\b/i.test(st)||/(?<!of )\\bthe following (log|diagram|output|table)\\b/i.test(st)))out.push(q.id+': stem refers to an exhibit that is not shown');
       if(/\\b(option|answer|choice)s?\\s+[A-E]\\b/i.test(q.explanation||''))out.push(q.id+': explanation refers to a letter, which changes after shuffling');
       const k=words(st).sort().join(' ');if(stems.has(k))out.push(q.id+': same stem as '+stems.get(k));stems.set(k,q.id);
       const ww=q.whyWrong||{};Object.keys(ww).forEach(l=>{const o=q.options.find(o=>o.id===l);if(!o)out.push(q.id+': whyWrong key '+l+' has no option');else if(o.correct)out.push(q.id+': whyWrong written for the correct option '+l);});
@@ -52,7 +51,7 @@ const flag = (area, msg) => findings.push(area + ': ' + msg);
   mcq.forEach(m => flag('mcq', m));
 
   // ---------- 3. PBQ key integrity (the right answer must be selectable and the evidence must support it) ----------
-  const pbq = await W(`(()=>{const out=[];[...PBQ_SEEDS,...SY801_PBQS].forEach(q=>{const id=q.id;const t=q.type;
+  const pbq = await W(`(()=>{const out=[];[...PBQ_SEEDS].forEach(q=>{const id=q.id;const t=q.type;
     const has=(arr,v)=>(arr||[]).some(x=>(typeof x==='string'?x:(x.text||x.label||x.id))===v);
     if(t==='pbq-log'){
       if(!has(q.attackTypes,q.correctAttack))out.push(id+': key attack not in the dropdown');

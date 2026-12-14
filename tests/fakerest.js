@@ -9,7 +9,12 @@ const FNS = {
   sim_push: { sql: 'select public.sim_push($1, $2::jsonb) as r', args: b => [b.p_key, JSON.stringify(b.p_rows)], scalar: true },
   sim_pull: { sql: 'select * from public.sim_pull($1)', args: b => [b.p_key], scalar: false },
   sim_forget: { sql: 'select public.sim_forget($1) as r', args: b => [b.p_key], scalar: true },
+  sim_delete: { sql: 'select public.sim_delete($1, $2::jsonb) as r', args: b => [b.p_key, JSON.stringify(b.p_keys)], scalar: true },
+  // PostgREST returns a setof-scalar function as a plain JSON array
+  sim_deleted_keys: { sql: 'select k from public.sim_deleted_keys($1) as k', args: b => [b.p_key], map: rows => rows.map(x => x.k) },
 };
+// FAKE_LEGACY=1 serves only the original three functions (schema not re-run).
+if (process.env.FAKE_LEGACY) { delete FNS.sim_delete; delete FNS.sim_deleted_keys; }
 http.createServer((req, res) => {
   const send = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
   let body = '';
@@ -25,7 +30,7 @@ http.createServer((req, res) => {
       await c.query('begin'); await c.query('set local role anon');
       const r = await c.query(fn.sql, fn.args(b));
       await c.query('commit');
-      send(200, fn.scalar ? r.rows[0].r : r.rows);
+      send(200, fn.scalar ? r.rows[0].r : fn.map ? fn.map(r.rows) : r.rows);
     } catch (e) {
       await c.query('rollback').catch(() => {});
       send(400, { code: e.code, message: e.message, details: e.detail || null });

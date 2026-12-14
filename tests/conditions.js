@@ -32,7 +32,7 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c)pass++;else{fail++;console.log('  FAIL:'
   await W(`goTo(S.questions.findIndex(q=>q.type==='mcq-single'))`);await p.waitForTimeout(200);
   const qid=await W(`S.questions[S.currentIdx].id`);
   // strike via button
-  await p.click('#content-area .opt-row >> nth=1 >> .opt-strike');await p.waitForTimeout(150);
+  await p.click('#content-area .opt-cell >> nth=1 >> .opt-strike');await p.waitForTimeout(150);
   ok(await p.$eval('#content-area .opt-row >> nth=1',el=>el.classList.contains('struck')),'strike button marks the option');
   ok(await W(`S.answers['${qid}']`)===undefined,'striking does not select the option');
   // strike via Shift+C

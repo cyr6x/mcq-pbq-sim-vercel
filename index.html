@@ -3,7 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>22mcq-pbq — SY0-701 Exam Simulator + SY0-801 Preview</title>
+<title>22mcq-pbq — SY0-701 Exam Simulator</title>
+<meta name="description" content="CompTIA Security+ SY0-701 practice: five full-length timed exams, 70 performance-based questions mapped to the official objectives, a CompTIA-style score report and spaced review of misses.">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <script src="assets/boot.js"></script>
 <link rel="preload" href="assets/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/app.css">
@@ -11,6 +15,7 @@
 <body>
 <button type="button" class="skip-link" data-on-click="skipToMain()">Skip to content</button>
 <div class="sr-only" id="timer-sr" role="status" aria-live="polite"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
   <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
   <symbol id="i-exam" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15l2 2 4-4"/></symbol>
@@ -82,7 +87,6 @@
     </div>
     <div class="xprogress" aria-hidden="true"><i id="x-progress-fill"></i></div>
   </header>
-  <div class="track-note" id="track-note"><svg class="ico"><use href="#i-alert"/></svg>Experimental SY0-801 preview bank - unofficial, built from published V8 objectives. Not affiliated with CompTIA.</div>
   <div class="xfocus" id="focus-notice">Focus changed while the exam was running. The timer continued.<button data-on-click="dismissFocusNotice()">Dismiss</button></div>
 
   <!-- ITEM PHASE -->
@@ -172,7 +176,7 @@
 <nav class="app-nav" id="app-nav" aria-label="Primary navigation">
   <div class="nav-brand">
     <div class="nav-logo"><svg class="ico"><use href="#i-shield"/></svg></div>
-    <div><b>22mcq-pbq</b><small>SY0-701 / 801 Simulator</small></div>
+    <div><b>22mcq-pbq</b><small>SY0-701 Simulator</small></div>
   </div>
   <div class="nav-label">Practice</div>
   <button class="nav-item" data-route="#/"><svg class="ico"><use href="#i-overview"/></svg>Overview</button>
@@ -180,7 +184,6 @@
   <button class="nav-item" data-route="#/study"><svg class="ico"><use href="#i-study"/></svg>Study</button>
   <button class="nav-item" data-route="#/ref"><svg class="ico"><use href="#i-file"/></svg>Cram sheet</button>
   <button class="nav-item" data-route="#/lab"><svg class="ico"><use href="#i-lab"/></svg>PBQ Lab</button>
-  <button class="nav-item" data-route="#/sy801"><svg class="ico"><use href="#i-lab"/></svg>SY0-801 Preview<span class="nav-badge">Exp</span></button>
   <div class="nav-label">Analyse</div>
   <button class="nav-item" data-route="#/review"><svg class="ico"><use href="#i-review"/></svg>Review</button>
   <button class="nav-item" data-route="#/analytics"><svg class="ico"><use href="#i-analytics"/></svg>Analytics</button>
@@ -193,11 +196,10 @@
   <button class="tab-item" data-route="#/exam"><svg class="ico"><use href="#i-exam"/></svg><span>Exams</span></button>
   <button class="tab-item" data-route="#/ref"><svg class="ico"><use href="#i-file"/></svg><span>Cram</span></button>
   <button class="tab-item" data-route="#/analytics"><svg class="ico"><use href="#i-analytics"/></svg><span>Stats</span></button>
-  <button class="tab-item" id="tab-more" data-more="#/study #/lab #/review #/settings #/sy801" data-on-click="navMenu('open')" aria-label="More sections"><svg class="ico"><use href="#i-menu"/></svg><span>More</span></button>
+  <button class="tab-item" id="tab-more" data-more="#/study #/lab #/review #/settings" data-on-click="navMenu('open')" aria-label="More sections"><svg class="ico"><use href="#i-menu"/></svg><span>More</span></button>
 </nav>
 <!-- TAB SCREENS (fresh UX layer) -->
 <div id="screen-dashboard" class="screen tab-screen"><div class="tab-wrap" id="dashboard-root"></div></div>
-<div id="screen-sy801" class="screen tab-screen"><div class="tab-wrap" id="sy801-root"></div></div>
 <div id="screen-sets" class="screen tab-screen"><div class="tab-wrap" id="sets-root"></div></div>
 <div id="screen-study" class="screen tab-screen"><div class="tab-wrap" id="study-root"></div></div>
 <div id="screen-lab" class="screen tab-screen"><div class="tab-wrap" id="lab-root"></div></div>
@@ -257,6 +259,7 @@
       <button class="btn-result ghost" data-on-click="showReview('pbq')"><svg class="ico"><use href="#i-grid"/></svg>Review PBQs</button>
       <button class="btn-result ghost" data-on-click="retakeExam()"><svg class="ico"><use href="#i-refresh"/></svg><span id="r-retake-lbl">Retake Exam</span></button>
       <button class="btn-result ghost" data-on-click="backToDashboardFromReview()"><svg class="ico"><use href="#i-home"/></svg>Dashboard</button>
+      <button class="btn-result quiet" id="r-discard" data-on-click="deleteLastAttempt()" title="Remove this sitting from your history and stats (undo available)"><svg class="ico"><use href="#i-trash"/></svg><span>Don't count this attempt</span></button>
     </div>
   </div>
 </div>
@@ -341,6 +344,6 @@
   </div>
 </div>
 
-<script src="assets/app.js"></script>
+<script src="assets/app.js" defer></script>
 </body>
 </html>

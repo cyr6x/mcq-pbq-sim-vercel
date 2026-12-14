@@ -1,12 +1,13 @@
 # 22mcq-pbq
 
-A Security+ exam simulator: full-length SY0-701 exam forms, drills, interactive performance-based questions, a CompTIA-style score report, spaced review of misses, and a clearly labelled experimental SY0-801 (V8) preview. Static site, no framework, no build step.
+A Security+ exam simulator: full-length SY0-701 exam forms, drills, interactive performance-based questions, a CompTIA-style score report, spaced review of misses and full control over your own history. Static site, no framework, no build step.
 
 Live: [22mcq-pbq-sim-vercel22.vercel.app](https://22mcq-pbq-sim-vercel22.vercel.app)
 
 ## What it does
 
 - **Five full-length exam forms (A–E)**: 90 questions, 90 minutes, drawn by domain weight from a 480-question bank. Forms share only 3–4 MCQs per pair.
+- **Fresh form**: a 90-question exam built from the questions you have answered least (never-answered first), for an honest score that repeats cannot inflate.
 - **Exam conditions**: a briefing before each timed exam (the clock starts on Start), standard or pressure timing (75 of 90 minutes), strike-out (Shift+letter), stem highlighting (select text, press H), hints that are recorded in the report, pause and flags.
 - **30 exhibit questions**: logs, configs, headers and tables shown with the question, weighted toward Security Operations.
 - **24 unique PBQs across the forms** drawn from a 70-scenario pool, with zero cross-form duplication and 5/4/6/5/4 PBQs per form. PBQs are interleaved through the form, not clustered at the front.
@@ -20,26 +21,16 @@ Live: [22mcq-pbq-sim-vercel22.vercel.app](https://22mcq-pbq-sim-vercel22.vercel.
 - **Cram sheet**: searchable ports, acronyms, crypto, PKI, frameworks, governance, risk maths, IR and attack tells, with a flashcard drill.
 - **Dashboard**: exam-date countdown, readiness from your last full forms, and one suggested next step.
 - **Analytics**: score trend, accuracy for all 28 objectives, pacing per MCQ and PBQ, and attempt history.
-- **Black (AMOLED, default), Graphite and Paper themes**, optional Supabase sync, a resumable exam snapshot, keyboard shortcuts (`?` lists them) and screen-reader support.
+- **Your data**: delete any attempt from Analytics → History (one at a time or select several), discard an attempt from its results screen, undo for 8 seconds, export or import JSON, or erase everything. Deletions sync to Supabase as tombstones, so a deleted attempt does not come back from another device.
+- **Black (AMOLED, default), Graphite and Paper themes**, optional Supabase sync, a resumable exam snapshot, keyboard shortcuts (`?` lists them) and screen-reader support (axe-core: no WCAG 2.1 AA violations across all screens and themes).
 
 ### Cloud sync setup
 
-1. In your Supabase project open **SQL -> New query**, paste `supabase/schema.sql`, and run it.
+1. In your Supabase project open **SQL -> New query**, paste `supabase/schema.sql`, and run it. Re-run it after updates; it is safe to run again.
 2. In the app open **Settings -> Cloud sync**, paste the project URL and the **publishable** key (Project Settings -> API), then press **Connect**.
 3. On another device, paste the sync key shown in Settings into "Sync key from another device".
 
 No Supabase sign-in is involved. Never paste a secret or service-role key into the app; it refuses them.
-
-### Experimental: SY0-801 (V8) preview
-
-Security+ V8 (SY0-801) launches on 17 November 2026. The `SY0-801 Preview` nav item opens a section that is visually marked experimental and carries a non-affiliation disclaimer. It contains:
-
-- 64 original MCQs and 4 PBQs written against CompTIA's published V8 objectives (document v2.0), covering all 27 objectives and the new AI objective 2.6.
-- A 90-question, 90-minute preview form weighted 16 / 24 / 19 / 27 / 14, filled with native V8 items plus SY0-701 questions remapped to V8 objective numbers.
-- A "new in V8" drill (AI, RCS, quishing, deepfakes, negotiation, passkeys, CSPM and more), a mixed drill, and per-objective drills.
-- A V7-vs-V8 weight comparison and a summary of what changed.
-
-Scores in this section are practice only and are not a prediction of the live exam.
 
 ## Tech stack
 
