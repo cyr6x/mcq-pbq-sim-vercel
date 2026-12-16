@@ -13,7 +13,7 @@ Live: [22mcq-pbq-sim-vercel22.vercel.app](https://22mcq-pbq-sim-vercel22.vercel.
 - **24 unique PBQs across the forms** drawn from a 70-scenario pool, with zero cross-form duplication and 5/4/6/5/4 PBQs per form. PBQs are interleaved through the form, not clustered at the front.
 - **15 domain exams** — every domain has three disjoint 30-question sets (27 MCQs plus 3 PBQs, 30 minutes each) drawn from a 90-item pool, so a domain can be rehearsed three times without repeats.
 - **Nine interactive PBQ families** — firewall ACL configuration, log triage, process sequencing, zone placement, compliance matching, vulnerability prioritisation, cryptography/PKI decisions, terminal forensics and packet-capture analysis.
-- **Score report**: scaled score, domain bars and the list of official SY0-701 objectives where marks were lost (items missed out of items seen), plus a one-tap drill of those objectives.
+- **Score report**: scaled score (100-900, linear: 750 needs 81.25% of the marks, PBQs count double; CompTIA does not publish its conversion, so this is the conservative estimate), domain bars and the list of official SY0-701 objectives where marks were lost (items missed out of items seen), plus a one-tap drill of those objectives.
 - **Post-exam review inside the exam shell**: filters and read-only item views with option states, explanations, distractor breakdowns and PBQ model solutions.
 - **Spaced review**: missed questions come back after 1, 3 and 7 days. Derived from attempt history, so it follows cloud sync.
 - **Study mode and drills** with explanations, hints, domain focus, weakest-topic retests and mixed MCQ + PBQ sessions.

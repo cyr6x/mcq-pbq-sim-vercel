@@ -102,7 +102,7 @@ const ok = (c, m) => { if (c) { pass++; } else { fail++; console.log('  FAIL: ' 
   ok(await E(`document.getElementById('results-screen').classList.contains('active')`), 'results screen shows');
   await p.screenshot({ path: `${OUT}/${TAG}-results.png`, fullPage: true });
   const scaled = +(await E(`document.getElementById('r-score').textContent`));
-  const expScaled = exp.raw < 70 ? Math.round(100 + exp.raw / 70 * 650) : Math.round(750 + (exp.raw - 70) / 30 * 150);
+  const expScaled = Math.round(100 + exp.raw * 8);
   ok(scaled === expScaled, `scaled ${scaled} vs ${expScaled}`);
   const stats = await E(`Object.fromEntries([...document.querySelectorAll('#r-stats .r-stat')].map(x=>[x.dataset.k,+x.querySelector('.r-stat-n').textContent||0]))`);
   ok(stats.correct === exp.c, `correct ${stats.correct} vs ${exp.c}`);

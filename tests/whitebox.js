@@ -348,10 +348,17 @@ const section = s => console.log('# ' + s);
   ok(ra.dash && !ra.rm, 'Dashboard button leaves review and routes home');
 
   section('pass threshold consistency');
-  const pr = await W(`(()=>{localStorage.setItem('sy0701_attempts_v2',JSON.stringify([{mode:'exam',at:Date.now(),key:'t1',total:90,correct:65,score:72,dur:3000,items:[]}]));
+  const pr = await W(`(()=>{localStorage.setItem('sy0701_attempts_v2',JSON.stringify([{mode:'exam',at:Date.now(),key:'t1',total:90,correct:74,score:82,dur:3000,items:[]}]));
     location.hash='#/analytics';route();const t=document.getElementById('analytics-root').textContent;
-    return {scaled:calcScaledScore(72),hundred:/100%/.test(t)};})()`);
-  ok(pr.scaled >= 750 && pr.hundred, 'a raw-72 exam (scaled ' + pr.scaled + ') counts as a pass in analytics');
+    return {scaled:calcScaledScore(82),hundred:/100%/.test(t),s81:calcScaledScore(81),s70:calcScaledScore(70),s0:calcScaledScore(0),s100:calcScaledScore(100)};})()`);
+  ok(pr.scaled >= 750 && pr.hundred, 'a raw-82 exam (scaled ' + pr.scaled + ') counts as a pass in analytics');
+  ok(pr.s81 < 750 && pr.s70 === 660 && pr.s0 === 100 && pr.s100 === 900, 'linear scale: 81% fails, 70% = 660, 0 = 100, 100 = 900 ' + JSON.stringify(pr));
+  const ab = await W(`(()=>{localStorage.removeItem('sy0701_attempts_v2');_doLaunch({mode:'exam',variant:2,label:'Full Exam B'});
+    S.questions.slice(0,10).forEach(q=>{if(q.type==='mcq-single')S.answers[q.id]=q.options[0].id;});submitExam();
+    const n=JSON.parse(localStorage.getItem('sy0701_attempts_v2')||'[]').length;const b=document.getElementById('r-discard');
+    return {n,dis:b.disabled,lab:b.textContent.trim()};})()`);
+  ok(ab.n === 0 && ab.dis && /Not counted/.test(ab.lab), 'an exam ended with under a quarter answered is not recorded ' + JSON.stringify(ab));
+  await W(`exitReviewMode();restartExam()`);
   await W(`localStorage.removeItem('sy0701_attempts_v2')`);
 
   section('XSS / escaping');
