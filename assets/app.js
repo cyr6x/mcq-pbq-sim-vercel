@@ -4792,9 +4792,11 @@ function computeScore(q) {
   }
 }
 
+// CompTIA does not publish its raw-to-scaled conversion. Every point on the
+// 100-900 scale is treated as equal, so 750 needs 81.25% of the marks.
+const PASS_PCT=81.25;
 function calcScaledScore(rawPct) {
-  if(rawPct<70)return Math.round(100+(rawPct/70)*650);
-  return Math.round(750+((rawPct-70)/30)*150);
+  return Math.round(100+Math.max(0,Math.min(100,+rawPct||0))*8);
 }
 
 function setResultRing(p,passed,ofText,markDeg,kicker){
@@ -4933,7 +4935,7 @@ function computeAndShowResults() {
   const track='SY0-701 CompTIA Security+';
   $('r-domains-h').textContent='Performance by domain';$('r-pbqs-h').textContent='Performance-based questions';
   $('r-retake-lbl').textContent='Retake this form';
-  document.getElementById('results-screen').dataset.kind='exam';_markLastDeleted(false);
+  document.getElementById('results-screen').dataset.kind='exam';_markLastDeleted(!!S.lastAttemptSkipped);
   setResultRing(Math.max(0,Math.min(100,(scaled-100)/8)),passed,'of 900',(750-100)/800*360,(S.sessionLabel||'Exam')+' · complete');
   const st=_resultStats();
   $('r-sub').textContent=`${track}${_resultContext(st)?' · '+_resultContext(st):''}`;
@@ -4947,11 +4949,11 @@ function computeAndShowResults() {
       <div class="db-row">
         <div class="db-row-header">
           <span>${esc(domLabel(d))}</span>
-          <span class="db-pct ${pct>=70?'pass':pct>=50?'amber':'fail'}">${pct}%</span>
+          <span class="db-pct ${pct>=PASS_PCT?'pass':pct>=60?'amber':'fail'}">${pct}%</span>
         </div>
         <div class="db-bar-bg">
-          <div class="db-bar-fill ${pct>=70?'pass':pct>=50?'amber':'fail'}" style="width:${pct}%"></div>
-          <div class="db-threshold-line" title="70% guide line"></div>
+          <div class="db-bar-fill ${pct>=PASS_PCT?'pass':pct>=60?'amber':'fail'}" style="width:${pct}%"></div>
+          <div class="db-threshold-line" title="Pass line (${Math.round(PASS_PCT)}%)" style="left:${PASS_PCT}%"></div>
         </div>
       </div>`;
   });
@@ -5535,23 +5537,23 @@ function showStudySummary() {
   $('r-domains-h').textContent='Performance by domain';$('r-pbqs-h').textContent='Performance-based questions';
   $('r-retake-lbl').textContent='New session, same settings';
   document.getElementById('results-screen').dataset.kind='study';_markLastDeleted(false);
-  setResultRing(pct,pct>=70,'correct',0.7*360,(S.sessionLabel||'Study session')+' · complete');
+  setResultRing(pct,pct>=PASS_PCT,'correct',PASS_PCT/100*360,(S.sessionLabel||'Study session')+' · complete');
   const avgTime = totalQ ? Math.round(timeUsed / totalQ) : 0;
 
   // Inject a study-specific results view
   const scoreEl = document.getElementById('r-score');
   scoreEl.textContent = pct + '%';
-  scoreEl.className = `score-val ${pct >= 70 ? 'pass' : 'fail'}`;
+  scoreEl.className = `score-val ${pct >= PASS_PCT ? 'pass' : 'fail'}`;
 
   const pfEl = document.getElementById('r-pf');
-  pfEl.textContent = pct >= 70 ? 'On track' : 'Needs review';
-  pfEl.className = `pass-fail-badge ${pct >= 70 ? 'pass' : 'fail'}`;
+  pfEl.textContent = pct >= PASS_PCT ? 'On track' : 'Needs review';
+  pfEl.className = `pass-fail-badge ${pct >= PASS_PCT ? 'pass' : 'fail'}`;
 
   document.getElementById('r-raw').textContent =
     `${correct}/${totalQ} correct · Avg ${avgTime}s/question`;
   document.getElementById('r-headline').textContent = 'Session complete';
   document.getElementById('r-sub').textContent =
-    pct >= 70
+    pct >= PASS_PCT
       ? 'Strong result. A timed full form is the next real test.'
       : 'Work through the objectives listed below, then retest.';
 
@@ -5602,6 +5604,13 @@ function _saveJson(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){
 
 function recordAttempt(mode){
   if(!S.questions||!S.questions.length)return;
+  // An exam ended with under a quarter answered is an abandoned sitting:
+  // keep it out of history so it cannot drag down objectives and trends.
+  const answered=S.questions.filter(q=>isAnswered(q.id)).length;
+  if(mode==='exam'&&answered<Math.ceil(S.questions.length/4)){
+    S.lastAttemptKey=null; S.lastAttemptSkipped=true; return;
+  }
+  S.lastAttemptSkipped=false;
   let correct=0, weightedPts=0, weightedMax=0;
   const perDom={};
   const items=S.questions.map(q=>{
@@ -6848,7 +6857,7 @@ function renderDashboard(){
       <h2 id="ready-h" class="panel-k">Readiness</h2>
       ${projected===null?`<p class="dash-muted">Sit a full 90-question form to get a reading.</p>`
         :`<div class="dash-score ${projected>=750?'ok':'low'}">${projected}<small>/900</small></div>
-          <p class="dash-muted">Average of your last ${recent.length} full form${recent.length===1?'':'s'}. ${projected>=790?'Comfortably above the 750 pass mark.':projected>=750?'Just above the pass mark, so keep the margin growing.':`${750-projected} points below the pass mark.`}</p>`}
+          <p class="dash-muted">Average of your last ${recent.length} full form${recent.length===1?'':'s'}. ${projected>=830?'Comfortably above the 750 pass mark.':projected>=750?`Above the pass mark by about ${Math.floor((projected-750)/9)} question${Math.floor((projected-750)/9)===1?'':'s'}.`:`${750-projected} points below the pass mark.`}</p>`}
     </div>
     ${forms.length?_readinessSvg(forms):''}
   </section>
@@ -7066,7 +7075,7 @@ function attemptRowsHtml(n){
       ?`<input type="checkbox" class="hist-pick" aria-label="Select ${esc(label)}, ${esc(date)}" ${sel.has(key)?'checked':''} data-on-change="histPick('${key}',this.checked)">`
       :`<button type="button" class="icon-btn hist-del" aria-label="Delete ${esc(label)}, ${esc(date)}" title="Delete" data-on-click="deleteAttempts(['${key}'])"><svg class="ico"><use href="#i-trash"/></svg></button>`;
     return`<div class="review-row" data-key="${okKey?key:''}">
-    <div class="idx" style="color:${a.score>=70?'var(--success)':a.score>=50?'var(--warning)':'var(--danger)'}">${a.score}</div>
+    <div class="idx" style="color:${a.score>=PASS_PCT?'var(--success)':a.score>=60?'var(--warning)':'var(--danger)'}">${a.score}</div>
     <div class="t">${esc(label)}
     <div class="m"><span class="mini-tag">${a.correct}/${a.total} correct</span><span class="mini-tag">${Math.floor(dur/60)}m ${dur%60}s</span><span class="mini-tag">${date}</span>${a.track==='801'?'<span class="mini-tag bad">Retired SY0-801, not counted</span>':''}</div></div>
     ${ctl}

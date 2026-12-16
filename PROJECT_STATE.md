@@ -192,3 +192,9 @@ Modernisation pass done (see above). Next: other CompTIA exams, then monetisatio
 2. Multi-exam support (Network+, A+, CySA+): split banks per exam, exam registry with blueprint weights and objective titles.
 3. Monetisation and operations: accounts, payments, content licensing review, error monitoring, backups.
 4. Optional content QA: expand `whyWrong` coverage beyond the current subset.
+
+## Round 2026-12-16: honest scoring
+- `calcScaledScore` is now linear (`100 + raw*8`), so 750 needs 81.25% of the marks (`PASS_PCT`). The old curve passed at 70% and read about 35 points high.
+- Study results, domain bars and history colours use `PASS_PCT`; the readiness card states the margin in questions (about 9 points each).
+- An exam ended with under a quarter of questions answered is not recorded (results button reads "Not counted"), so abandoned sittings cannot skew objectives or trends.
+- Verified: whitebox 172/0, examsim 125/0, conditions 29/0, history 33/0, dashboard 27/0, learning 20/0, cram 31/0, csp 36/0, mobile 114/0, audit 0 findings. cloudsync not re-run (sync code unchanged).

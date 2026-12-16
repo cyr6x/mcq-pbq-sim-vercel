@@ -65,7 +65,8 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c)pass++;else{fail++;console.log('  FAIL:'
   const struckId=await W(`S.struck['${qid}'][0]`);
   await p.click(`#content-area .opt-row[data-opt="${struckId}"]`);await p.waitForTimeout(150);
   ok(!(await W(`isStruck('${qid}','${struckId}')`)),'choosing a struck option restores it');
-  // submit: attempt records hint + timing + obj
+  // submit: attempt records hint + timing + obj (answer a third so it is not an abandoned sitting)
+  await W(`S.questions.filter(q=>q.type==='mcq-single'&&!isAnswered(q.id)).slice(0,30).forEach(q=>{S.answers[q.id]=q.options[0].id;})`);
   await W(`submitExam()`);await p.waitForTimeout(400);
   const rec=await W(`_loadJson(ATTEMPTS_KEY,[]).slice(-1)[0]`);
   ok(rec&&rec.timing==='pressure'&&rec.items.some(i=>i.h)&&rec.items.filter(i=>i.obj).length>=80,'attempt stores timing, hints and objectives');
